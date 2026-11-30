@@ -1,12 +1,13 @@
 # ESP32 Fairy Curtain
-Link to english [README](https://github.com/petus/ESP32_Fairy_Curtain/blob/main/README_EN.md)
+
+**Česky** | [English](README_EN.md)
 
 Hodiny, letadla v okolí, počasí a srážkový radar na **vánočním LED závěsu „Hello Fairy“**
 (20 pramenů × 20 RGB LED, 2 × 2 m, např. *Smart LED curtain lights* z Action).
 ESP32-S3 se k závěsu **nepřipojuje dráty**: mluví s jeho původním ovladačem přes Bluetooth LE
 stejně jako aplikace Hello Fairy a posílá mu celé obrázky 20 × 20.
-Data (adsb.fi, ČHMÚ, Open-Meteo), nastavení WiFi a webové rozhraní jsou převzaté
-z projektu [LED_Matrix_Panel](https://github.com/petus/LED_Matrix_Panel) a [MeteoPlaneRadar](https://github.com/petus/MeteoPlaneRadar).
+Data (adsb.fi, ČHMÚ, RainViewer, Open-Meteo), nastavení WiFi a webové rozhraní jsou převzaté
+z projektu [LED_Matrix_Panel](https://github.com/petus/LED_Matrix_Panel).
 
 ![Náhled obrazovek](docs/preview.png)
 
@@ -17,7 +18,7 @@ z projektu [LED_Matrix_Panel](https://github.com/petus/LED_Matrix_Panel) a [Mete
 | Hodiny | HH:MM velkými číslicemi, pod nimi datum (volitelně), barvy volitelné |
 | Letadlo | ikona letadla natočená podle kurzu (sever nahoře), barva podle výšky: červená < 1 km, oranžová, žlutá, zelená, tyrkysová > 9 km |
 | Počasí | ikona (slunce, měsíc, mraky, déšť, sníh, bouřka, mlha) a teplota barvou podle teploty |
-| Radar | výřez 20 × 20 bodů kolem polohy (asi 120 × 120 km) v barvách ČHMÚ, bílý bod = poloha, růžová hranice republiky (**Pozor! Objevují se problémy s nedostatkem paměti. Na řešení se pracuje** Ostatní obrazovky fungují.) |
+| Radar | výřez 20 × 20 bodů kolem polohy (asi 120 × 120 km) v barvách ČHMÚ, bílý bod = poloha, růžová hranice republiky. ČHMÚ pro Českou republiku, RainViewer pro zbytek světa. **Jen na deskách s PSRAM.** |
 | Motiv | vánoční motiv z knihovny (stromeček, hvězda, kometa, vločka, sněhulák, zvonek, adventní věnec, dárek, cukrová hůlka, baňka, perníček, cesmína, Santova čepice, kapr, PF s rokem) nebo vlastní z editoru; jeden vybraný, nebo všechny po řadě |
 | Nastavení | modrá WiFi + „AP“ (nastavovací síť), žlutá (připojuji), zelená + „OK“ (připojeno) |
 
@@ -31,8 +32,26 @@ Režimy obrazovek (automaticky / střídání / pevná obrazovka), noční reži
 a ostatní nastavení fungují stejně jako u LED_Matrix_Panel.
 
 **Omezení závěsu:** každý bod umí jen barvu (odstín), bílou nebo zhasnuto – jas jen pro celý obrázek.
-Jeden obrázek se přes Bluetooth nahrává asi 3,5 s. Proto žádné vteřiny, animace ani posuvný text,
+Jeden obrázek se přes Bluetooth nahrává asi 3 s. Proto žádné vteřiny, animace ani posuvný text,
 radar ukazuje jen nejnovější snímek.
+
+## Deska a nahrání firmwaru
+
+| Deska | Co funguje |
+|---|---|
+| [Seeed XIAO ESP32-S3](https://botland.cz/xiao/22878-seeed-xiao-esp32-s3-wifi-bluetooth-seeedstudio-113991114.html) (8 MB flash, 8 MB PSRAM), **doporučená** | všechno včetně radaru |
+| Seeed XIAO ESP32-S3 Plus (16 MB flash, 8 MB PSRAM) | všechno včetně radaru |
+| LaskaKit ESP32-S3-DEVKit bez PSRAM | všechno kromě radaru (volba Radar je na webu zašedlá) |
+
+Bluetooth zabere část vnitřní RAM, a radar proto potřebuje PSRAM. Klasické ESP32 a ESP32-C3 nestačí.
+
+1. Z [Releases](https://github.com/petus/ESP32_Fairy_Curtain/releases) stáhněte `.merged.bin` **pro svou desku**
+   (`ESP32_Fairy_Curtain_XIAO-ESP32-S3.merged.bin`, `…_XIAO-ESP32-S3-Plus…`, `…_LaskaKit-ESP32-S3-DEVKit…`).
+   Soubor pro jinou velikost flash nenaběhne.
+2. Připojte desku: XIAO přes jeho USB-C, LaskaKit DEVKit přes USB-C označený **UART**.
+3. Na [esp32flasher.chiptron.cz](https://esp32flasher.chiptron.cz/) soubor nahrajte od adresy 0x0, pak stiskněte RESET.
+   Když se deska nepřipojí nebo nahrávání nezačne (častější u XIAO): držte **BOOT** (na XIAO „B“),
+   krátce stiskněte **RESET** („R“) a pusťte BOOT.
 
 ## První spuštění
 
@@ -68,17 +87,34 @@ podrobný log Serial Monitor (115200 Bd, klávesy `h` nápověda, `t` test, `c` 
 WiFi musí mít zapnutý úsporný režim (modem sleep) – WiFi a Bluetooth sdílejí jedno rádio a ESP-IDF
 s vypnutým spánkem a zapnutým Bluetooth spadne. Proto je ve `wifi_setup.cpp` `WiFi.setSleep(true)`.
 
-## Software
+## Vlastní překlad (Arduino IDE)
 
-1. Arduino IDE 2.x + **esp32 by Espressif Systems** – verze **3.3.10**
-2. Library Manager:
-   - **NimBLE-Arduino** (h2zero, nejnovější 2.x)
-   - **ArduinoJson** (Benoit Blanchon, nejnovější 7.x)
-   - PNGdec je přibalený ve `src/PNGdec`
-3. Deska **ESP32S3 Dev Module**, *Tools*: PSRAM podle modulu, Flash 16MB,
-   **Partition Scheme: 16M Flash (3MB APP/9.9MB FATFS)** (u 4/8MB modulu *Minimal SPIFFS (1.9MB APP with OTA)*)
+Ověřeno s těmito verzemi:
 
-Další aktualizace přes web: *Sketch → Export Compiled Binary*, pak *Systém → Aktualizace firmwaru*.
+| Co | Verze |
+|---|---|
+| Arduino IDE | 2.x |
+| [esp32 by Espressif Systems](https://github.com/espressif/arduino-esp32) (Boards Manager) | **3.3.10** |
+| [NimBLE-Arduino](https://github.com/h2zero/NimBLE-Arduino) (h2zero) | **2.6.0** (musí být 2.x) |
+| [ArduinoJson](https://github.com/bblanchon/ArduinoJson) (Benoit Blanchon) | **7.4.3** |
+| [PNGdec](https://github.com/bitbank2/PNGdec) (Larry Bank) | **1.1.6** |
+
+**`build_opt.h` musí zůstat ve složce sketche.** Arduino IDE ho předá překladu sketche i knihoven. Nastaví
+buffer řádku PNGdec pro obrázek ČHMÚ široký 680 px (bez něj radar hlásí `PNG open error 7`) a menší Bluetooth stack.
+Po změně `build_opt.h` smažte cache překladu, jinak se knihovny nepřeloží znovu.
+
+Deska **ESP32S3 Dev Module**, v menu *Tools*:
+
+| Deska | PSRAM | Flash Size | Partition Scheme |
+|---|---|---|---|
+| Seeed XIAO ESP32-S3 | OPI PSRAM | 8MB | 8M with spiffs (3MB APP/1.5MB SPIFFS) |
+| Seeed XIAO ESP32-S3 Plus | OPI PSRAM | 16MB | 16M Flash (3MB APP/9.9MB FATFS) |
+| LaskaKit ESP32-S3-DEVKit | OPI PSRAM (funguje i na kusu bez PSRAM) | 16MB | 16M Flash (3MB APP/9.9MB FATFS) |
+
+*USB CDC On Boot* nechte **Disabled**, log jde na UART i na nativní USB. Velikost flash musí sedět s deskou:
+firmware pro 16 MB na desce s 8 MB nenaběhne a dokola se restartuje (`Detected size(8192k) smaller than the size in the binary image header`).
+
+Aktualizace přes web: *Sketch → Export Compiled Binary*, pak na webu *Systém → Aktualizace firmwaru* soubor `.bin`.
 
 ## Vlastní motivy
 
@@ -111,6 +147,7 @@ ze záznamu oficiální aplikace a nezkracuje se.
 
 ```
 ESP32_Fairy_Curtain.ino   setup() / loop()
+build_opt.h         přepínače překladu pro PNGdec a NimBLE (nemazat)
 config.h            rozměry závěsu, barvy, časování Bluetooth, výchozí hodnoty
 fairy_ble.h/.cpp    Bluetooth spojení se závěsem (vlastní úloha, reconnect, keep-alive)
 frame.h/.cpp        obrázek 20×20, barvy, písma 3×5 a 3×7, otočení/zrcadlení
@@ -122,3 +159,5 @@ forecast, chmu, rainviewer, png_stream, radar_*  převzato z LED_Matrix_Panel
 ```
 
 Autor: [chiptron.cz](https://chiptron.cz)
+
+**Česky** | [English](README_EN.md)

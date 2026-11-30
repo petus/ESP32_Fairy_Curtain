@@ -6,7 +6,7 @@ Clock, nearby aircraft, weather forecast and precipitation radar on a **"Hello F
 (20 strings × 20 RGB LEDs, 2 × 2 m, e.g. *Smart LED curtain lights* from Action).
 The ESP32-S3 is **not wired** to the curtain: it talks to the original controller over Bluetooth LE,
 just like the Hello Fairy app, and sends it complete 20 × 20 pictures.
-Data sources (adsb.fi, ČHMÚ, Open-Meteo), WiFi setup and the web interface come from
+Data sources (adsb.fi, ČHMÚ, RainViewer, Open-Meteo), WiFi setup and the web interface come from
 the [LED_Matrix_Panel](https://github.com/petus/LED_Matrix_Panel) project.
 
 ![Screen preview](docs/preview.png)
@@ -18,7 +18,7 @@ the [LED_Matrix_Panel](https://github.com/petus/LED_Matrix_Panel) project.
 | Clock | HH:MM in large digits, date below (optional), selectable colours |
 | Aircraft | plane icon rotated to its heading (north up), colour by altitude: red < 1 km, orange, yellow, green, cyan > 9 km |
 | Weather | icon (sun, moon, clouds, rain, snow, thunderstorm, fog) and temperature coloured by value |
-| Radar | 20 × 20 crop around your location (about 120 × 120 km) in ČHMÚ colours, white dot = you, pink = Czech border |
+| Radar | 20 × 20 crop around your location (about 120 × 120 km) in ČHMÚ colours, white dot = you, pink = Czech border. ČHMÚ for the Czech Republic, RainViewer for the rest of the world. **Boards with PSRAM only.** |
 | Motif | Christmas motif from the library (tree, star, comet, snowflake, snowman, bell, advent wreath, gift, candy cane, bauble, gingerbread man, holly, Santa hat, carp, PF with year) or your own from the editor; one fixed, or all in turn |
 | Setup | blue WiFi + "AP" (setup network), yellow (connecting), green + "OK" (connected) |
 
@@ -34,6 +34,24 @@ and the remaining settings work the same as in LED_Matrix_Panel.
 **Curtain limitations:** each point can only show a colour (hue), white or off; brightness applies to the whole picture.
 Uploading one picture over Bluetooth takes about 3 s. That's why there are no seconds, animations or scrolling text,
 and the radar shows only the latest frame.
+
+## Board and firmware upload
+
+| Board | What works |
+|---|---|
+| [Seeed XIAO ESP32-S3](https://botland.cz/xiao/22878-seeed-xiao-esp32-s3-wifi-bluetooth-seeedstudio-113991114.html) (8 MB flash, 8 MB PSRAM), **recommended** | everything including the radar |
+| Seeed XIAO ESP32-S3 Plus (16 MB flash, 8 MB PSRAM) | everything including the radar |
+| LaskaKit ESP32-S3-DEVKit without PSRAM | everything except the radar (the Radar option is greyed out on the web page) |
+
+Bluetooth takes part of the internal RAM, so the radar needs PSRAM. The classic ESP32 and ESP32-C3 are not enough.
+
+1. From [Releases](https://github.com/petus/ESP32_Fairy_Curtain/releases) download the `.merged.bin` **for your board**
+   (`ESP32_Fairy_Curtain_XIAO-ESP32-S3.merged.bin`, `…_XIAO-ESP32-S3-Plus…`, `…_LaskaKit-ESP32-S3-DEVKit…`).
+   A file built for a different flash size will not start.
+2. Connect the board: the XIAO through its USB-C, the LaskaKit DEVKit through the USB-C marked **UART**.
+3. Flash the file from address 0x0 at [esp32flasher.chiptron.cz](https://esp32flasher.chiptron.cz/), then press RESET.
+   If the board does not connect or the upload does not start (more common on the XIAO): hold **BOOT** ("B" on the XIAO),
+   briefly press **RESET** ("R") and release BOOT.
 
 ## First start
 
@@ -69,17 +87,34 @@ Detailed log on the Serial Monitor (115200 Bd, keys `h` help, `t` test, `c` reco
 WiFi must have power saving (modem sleep) enabled: WiFi and Bluetooth share one radio and ESP-IDF
 crashes with sleep disabled and Bluetooth on. That's why `wifi_setup.cpp` calls `WiFi.setSleep(true)`.
 
-## Software
+## Building it yourself (Arduino IDE)
 
-1. Arduino IDE 2.x + **esp32 by Espressif Systems**, version **3.3.10**
-2. Library Manager:
-   - **NimBLE-Arduino** (h2zero, latest 2.x)
-   - **ArduinoJson** (Benoit Blanchon, latest 7.x)
-   - PNGdec is bundled in `src/PNGdec`
-3. Board **ESP32S3 Dev Module**, *Tools*: PSRAM according to the module, Flash 16MB,
-   **Partition Scheme: 16M Flash (3MB APP/9.9MB FATFS)** (for 4/8 MB modules *Minimal SPIFFS (1.9MB APP with OTA)*)
+Tested with these versions:
 
-Later updates over the web: *Sketch → Export Compiled Binary*, then *System → Firmware update*.
+| What | Version |
+|---|---|
+| Arduino IDE | 2.x |
+| [esp32 by Espressif Systems](https://github.com/espressif/arduino-esp32) (Boards Manager) | **3.3.10** |
+| [NimBLE-Arduino](https://github.com/h2zero/NimBLE-Arduino) (h2zero) | **2.6.0** (must be 2.x) |
+| [ArduinoJson](https://github.com/bblanchon/ArduinoJson) (Benoit Blanchon) | **7.4.3** |
+| [PNGdec](https://github.com/bitbank2/PNGdec) (Larry Bank) | **1.1.6** |
+
+**`build_opt.h` must stay in the sketch folder.** The Arduino IDE passes it to the sketch and the libraries. It sets
+the PNGdec line buffer for the 680 px wide ČHMÚ image (without it the radar reports `PNG open error 7`) and a smaller Bluetooth stack.
+After changing `build_opt.h` delete the build cache, otherwise the libraries are not rebuilt.
+
+Board **ESP32S3 Dev Module**, in the *Tools* menu:
+
+| Board | PSRAM | Flash Size | Partition Scheme |
+|---|---|---|---|
+| Seeed XIAO ESP32-S3 | OPI PSRAM | 8MB | 8M with spiffs (3MB APP/1.5MB SPIFFS) |
+| Seeed XIAO ESP32-S3 Plus | OPI PSRAM | 16MB | 16M Flash (3MB APP/9.9MB FATFS) |
+| LaskaKit ESP32-S3-DEVKit | OPI PSRAM (also runs on a unit without PSRAM) | 16MB | 16M Flash (3MB APP/9.9MB FATFS) |
+
+Leave *USB CDC On Boot* **Disabled**; the log goes to both UART and native USB. The flash size must match the board:
+firmware built for 16 MB does not start on an 8 MB board and keeps restarting (`Detected size(8192k) smaller than the size in the binary image header`).
+
+Update over the web: *Sketch → Export Compiled Binary*, then upload the `.bin` on the web page under *System → Firmware update*.
 
 ## Custom motifs
 
@@ -112,6 +147,7 @@ from a capture of the official app and is not shortened.
 
 ```
 ESP32_Fairy_Curtain.ino   setup() / loop()
+build_opt.h         build switches for PNGdec and NimBLE (do not delete)
 config.h            curtain size, colours, Bluetooth timing, defaults
 fairy_ble.h/.cpp    Bluetooth connection to the curtain (own task, reconnect, keep-alive)
 frame.h/.cpp        20×20 picture, colours, 3×5 and 3×7 fonts, rotation/mirroring
@@ -123,3 +159,5 @@ forecast, chmu, rainviewer, png_stream, radar_*  taken from LED_Matrix_Panel
 ```
 
 Author: [chiptron.cz](https://chiptron.cz)
+
+[Česky](README.md) | **English**
