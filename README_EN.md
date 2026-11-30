@@ -41,7 +41,7 @@ and the radar shows only the latest frame.
 |---|---|
 | [Seeed XIAO ESP32-S3](https://botland.cz/xiao/22878-seeed-xiao-esp32-s3-wifi-bluetooth-seeedstudio-113991114.html) (8 MB flash, 8 MB PSRAM), **recommended** | everything including the radar |
 | Seeed XIAO ESP32-S3 Plus (16 MB flash, 8 MB PSRAM) | everything including the radar |
-| LaskaKit ESP32-S3-DEVKit without PSRAM | everything except the radar (the Radar option is greyed out on the web page) |
+| LaskaKit ESP32-S3-DEVKit (has no PSRAM) | everything except the radar (the Radar option is greyed out on the web page) |
 
 Bluetooth takes part of the internal RAM, so the radar needs PSRAM. The classic ESP32 and ESP32-C3 are not enough.
 
@@ -109,7 +109,7 @@ Board **ESP32S3 Dev Module**, in the *Tools* menu:
 |---|---|---|---|
 | Seeed XIAO ESP32-S3 | OPI PSRAM | 8MB | 8M with spiffs (3MB APP/1.5MB SPIFFS) |
 | Seeed XIAO ESP32-S3 Plus | OPI PSRAM | 16MB | 16M Flash (3MB APP/9.9MB FATFS) |
-| LaskaKit ESP32-S3-DEVKit | OPI PSRAM (also runs on a unit without PSRAM) | 16MB | 16M Flash (3MB APP/9.9MB FATFS) |
+| LaskaKit ESP32-S3-DEVKit | Disabled (the board has no PSRAM) | 16MB | 16M Flash (3MB APP/9.9MB FATFS) |
 
 Leave *USB CDC On Boot* **Disabled**; the log goes to both UART and native USB. The flash size must match the board:
 firmware built for 16 MB does not start on an 8 MB board and keeps restarting (`Detected size(8192k) smaller than the size in the binary image header`).

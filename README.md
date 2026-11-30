@@ -41,7 +41,7 @@ radar ukazuje jen nejnovější snímek.
 |---|---|
 | [Seeed XIAO ESP32-S3](https://botland.cz/xiao/22878-seeed-xiao-esp32-s3-wifi-bluetooth-seeedstudio-113991114.html) (8 MB flash, 8 MB PSRAM), **doporučená** | všechno včetně radaru |
 | Seeed XIAO ESP32-S3 Plus (16 MB flash, 8 MB PSRAM) | všechno včetně radaru |
-| LaskaKit ESP32-S3-DEVKit bez PSRAM | všechno kromě radaru (volba Radar je na webu zašedlá) |
+| LaskaKit ESP32-S3-DEVKit (nemá PSRAM) | všechno kromě radaru (volba Radar je na webu zašedlá) |
 
 Bluetooth zabere část vnitřní RAM, a radar proto potřebuje PSRAM. Klasické ESP32 a ESP32-C3 nestačí.
 
@@ -109,7 +109,7 @@ Deska **ESP32S3 Dev Module**, v menu *Tools*:
 |---|---|---|---|
 | Seeed XIAO ESP32-S3 | OPI PSRAM | 8MB | 8M with spiffs (3MB APP/1.5MB SPIFFS) |
 | Seeed XIAO ESP32-S3 Plus | OPI PSRAM | 16MB | 16M Flash (3MB APP/9.9MB FATFS) |
-| LaskaKit ESP32-S3-DEVKit | OPI PSRAM (funguje i na kusu bez PSRAM) | 16MB | 16M Flash (3MB APP/9.9MB FATFS) |
+| LaskaKit ESP32-S3-DEVKit | Disabled (deska PSRAM nemá) | 16MB | 16M Flash (3MB APP/9.9MB FATFS) |
 
 *USB CDC On Boot* nechte **Disabled**, log jde na UART i na nativní USB. Velikost flash musí sedět s deskou:
 firmware pro 16 MB na desce s 8 MB nenaběhne a dokola se restartuje (`Detected size(8192k) smaller than the size in the binary image header`).
