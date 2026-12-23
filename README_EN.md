@@ -9,7 +9,7 @@ just like the Hello Fairy app, and sends it complete 20 × 20 pictures.
 Data sources (adsb.fi, ČHMÚ, RainViewer, Open-Meteo), WiFi setup and the web interface come from
 the [LED_Matrix_Panel](https://github.com/petus/LED_Matrix_Panel) project.
 
-![Screen preview](docs/preview.png)
+![Screen preview](ESP32_Fairy_Curtain/docs/preview.png)
 
 ## What it shows
 
@@ -19,20 +19,27 @@ the [LED_Matrix_Panel](https://github.com/petus/LED_Matrix_Panel) project.
 | Aircraft | plane icon rotated to its heading (north up), colour by altitude: red < 1 km, orange, yellow, green, cyan > 9 km |
 | Weather | icon (sun, moon, clouds, rain, snow, thunderstorm, fog) and temperature coloured by value |
 | Radar | 20 × 20 crop around your location (about 120 × 120 km) in ČHMÚ colours, white dot = you, pink = Czech border. ČHMÚ for the Czech Republic, RainViewer for the rest of the world. **Boards with PSRAM only.** |
-| Motif | Christmas motif from the library (tree, star, comet, snowflake, snowman, bell, advent wreath, gift, candy cane, bauble, gingerbread man, holly, Santa hat, carp, PF with year) or your own from the editor; one fixed, or all in turn |
+| Motif | Christmas motif from the library (tree, star, comet, snowflake, snowman, bell, advent wreath, gift, candy cane, bauble, gingerbread man, holly, Santa hat, carp, PF with year) or your own from the editor; one fixed, or the ticked ones in turn |
 | Setup | blue WiFi + "AP" (setup network), yellow (connecting), green + "OK" (connected) |
 
-![Christmas library](docs/motifs.png)
+![Christmas library](ESP32_Fairy_Curtain/docs/motifs.png)
 
 **Motif editor** (Motifs tab): draw with finger or mouse on a 20 × 20 grid, 9 colours + off + custom hue,
 flood fill, colour picker, "Show on the curtain" (60 s) and live preview. Up to 16 custom motifs can be saved
 (flash, NVS), edited or deleted. Any Christmas motif can be used as a template ("Edit a copy").
 
-Screen modes (automatic / rotation / fixed screen), night mode, viewing direction for aircraft
+**Motif movement** (Motifs tab): every motif, including your own, can have a movement (scrolling in four directions, blinking,
+twinkle, snowfall, drawing line by line) and a speed. Scrolling and blinking are done by the curtain itself, the rest is sent step by step by the ESP32.
+
+**Alerts** (Display tab): an aircraft in range or rain interrupts whatever is shown, then the curtain goes back.
+Each can be set separately: as long as it lasts, repeatedly, once or never. Boards without PSRAM show the weather
+instead of the radar when it rains or snows.
+
+Screen modes (automatic / rotation / motifs / fixed screen), night mode, viewing direction for aircraft
 and the remaining settings work the same as in LED_Matrix_Panel.
 
 **Curtain limitations:** each point can only show a colour (hue), white or off; brightness applies to the whole picture.
-Uploading one picture over Bluetooth takes about 3 s. That's why there are no seconds, animations or scrolling text,
+Pictures are uploaded over Bluetooth, that's why there are no seconds or smooth custom animations,
 and the radar shows only the latest frame.
 
 ## Board and firmware upload
@@ -46,7 +53,7 @@ and the radar shows only the latest frame.
 Bluetooth takes part of the internal RAM, so the radar needs PSRAM. The classic ESP32 and ESP32-C3 are not enough.
 
 1. From [Releases](https://github.com/petus/ESP32_Fairy_Curtain/releases) download the `.merged.bin` **for your board**
-   (`ESP32_Fairy_Curtain_XIAO-ESP32-S3.merged.bin`, `…_XIAO-ESP32-S3-Plus…`, `…_LaskaKit-ESP32-S3-DEVKit…`).
+   (`ESP32_Fairy_Curtain_XIAO-ESP32-S3_vX.Y.Z.merged.bin`, `…_XIAO-ESP32-S3-Plus_v…`, `…_LaskaKit-ESP32-S3-DEVKit_v…`; `X.Y.Z` is the version).
    A file built for a different flash size will not start.
 2. Connect the board: the XIAO through its USB-C, the LaskaKit DEVKit through the USB-C marked **UART**.
 3. Flash the file from address 0x0 at [esp32flasher.chiptron.cz](https://esp32flasher.chiptron.cz/), then press RESET.
@@ -126,11 +133,13 @@ Web API (picture = 800 hex characters, 400 colour bytes row by row):
 
 | Method | Path | What it does |
 |--------|------|--------------|
-| GET  | `/api/motifs` | list: `builtin`, `user`, `userMax`, `chosen`, `cycle` |
+| GET  | `/api/motifs` | list: `builtin`, `user` (`on` = selected for playback), `userMax`, `chosen`, `cycle` |
 | GET  | `/api/motif?id=N` | one motif: `id`, `name`, `user`, `px` |
 | POST | `/api/motif/save` | `{id?, name, px}`; without `id` creates a new motif, returns `id` |
 | POST | `/api/motif/delete` | `{id}`, custom motifs only |
 | POST | `/api/motif/show` | `{id}`, switches to the Motif screen |
+| POST | `/api/motif/select` | `{id, on}` or `{all}`, motifs selected for playback |
+| POST | `/api/motif/fx` | `{id, fx, speed}`, movement of a motif: `fx` 0 none, 1 left, 2 right, 3 up, 4 down, 5 blinking, 6 twinkle, 7 snowfall, 8 line by line; `speed` 0 to 2 |
 | POST | `/api/motif/preview` | `{px}`, shows the picture for 60 s (editor preview) |
 
 Ids 0 to 14 are Christmas motifs (14 = PF with year), ids 100 to 115 are custom.
@@ -140,8 +149,19 @@ Ids 0 to 14 are Christmas motifs (14 = PF with year), ids 100 to 115 are custom.
 Packet `AA cmd length data… checksum`. Picture = `D0(03) D0(00)`, 6× `DA` (79 points of
 `indexH indexL colour`, index = x · 20 + y), 1.2 s pause, `D0(04) D0(01)`. Colour 0–180 = hue / 2,
 254 off, 255 white. The protocol was reverse-engineered by
-[nzrutman/hello_fairy_ble](https://github.com/nzrutman/hello_fairy_ble) (PROTOCOL.md); the timing is taken
-from a capture of the official app and is not shortened.
+[nzrutman/hello_fairy_ble](https://github.com/nzrutman/hello_fairy_ble) (PROTOCOL_CURTAIN.md).
+
+Movement: the first byte of `D0(01)` is the direction: 0 still, 5 blinking, 7 to 10 looped scrolling up / down / left / right,
+the third byte is the speed 0 to 100. The picture is not uploaded again for that.
+
+Redrawing speed (Curtain tab):
+
+- **fastest**: only the points that changed, no clearing. A whole picture after connecting, power on, the regular refresh and use of the IR remote.
+- **fast**: clear and send only the lit points.
+- **slow**: all 400 points with the packets and pauses of the official app, about 3.2 s.
+
+The first two go on as soon as the curtain answers, the app's pause is only the time-out. A packet never has more than 79 points (242 B), the curtain
+cannot take longer ones. If the link is lost right after a fast redraw, the ESP32 switches to the slow one by itself.
 
 ## Project structure
 
@@ -152,6 +172,7 @@ config.h            curtain size, colours, Bluetooth timing, defaults
 fairy_ble.h/.cpp    Bluetooth connection to the curtain (own task, reconnect, keep-alive)
 frame.h/.cpp        20×20 picture, colours, 3×5 and 3×7 fonts, rotation/mirroring
 screens.h/.cpp      clock, aircraft, weather, radar, setup and test pictures
+effects.h/.cpp      motif movement (twinkle, snowfall, line by line)
 motifs.h/.cpp       Christmas library (pixel art) and custom motifs in NVS
 station.h/.cpp      which screen, night mode, brightness, curtain power
 settings, wifi_setup, web, web_page, fetcher, net, time_sync, sun, adsb,

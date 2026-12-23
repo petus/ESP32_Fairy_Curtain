@@ -9,7 +9,7 @@ stejně jako aplikace Hello Fairy a posílá mu celé obrázky 20 × 20.
 Data (adsb.fi, ČHMÚ, RainViewer, Open-Meteo), nastavení WiFi a webové rozhraní jsou převzaté
 z projektu [LED_Matrix_Panel](https://github.com/petus/LED_Matrix_Panel).
 
-![Náhled obrazovek](docs/preview.png)
+![Náhled obrazovek](ESP32_Fairy_Curtain/docs/preview.png)
 
 ## Co zobrazuje
 
@@ -19,20 +19,27 @@ z projektu [LED_Matrix_Panel](https://github.com/petus/LED_Matrix_Panel).
 | Letadlo | ikona letadla natočená podle kurzu (sever nahoře), barva podle výšky: červená < 1 km, oranžová, žlutá, zelená, tyrkysová > 9 km |
 | Počasí | ikona (slunce, měsíc, mraky, déšť, sníh, bouřka, mlha) a teplota barvou podle teploty |
 | Radar | výřez 20 × 20 bodů kolem polohy (asi 120 × 120 km) v barvách ČHMÚ, bílý bod = poloha, růžová hranice republiky. ČHMÚ pro Českou republiku, RainViewer pro zbytek světa. **Jen na deskách s PSRAM.** |
-| Motiv | vánoční motiv z knihovny (stromeček, hvězda, kometa, vločka, sněhulák, zvonek, adventní věnec, dárek, cukrová hůlka, baňka, perníček, cesmína, Santova čepice, kapr, PF s rokem) nebo vlastní z editoru; jeden vybraný, nebo všechny po řadě |
+| Motiv | vánoční motiv z knihovny (stromeček, hvězda, kometa, vločka, sněhulák, zvonek, adventní věnec, dárek, cukrová hůlka, baňka, perníček, cesmína, Santova čepice, kapr, PF s rokem) nebo vlastní z editoru; jeden zvolený, nebo zaškrtnuté motivy dokola |
 | Nastavení | modrá WiFi + „AP“ (nastavovací síť), žlutá (připojuji), zelená + „OK“ (připojeno) |
 
-![Vánoční knihovna](docs/motifs.png)
+![Vánoční knihovna](ESP32_Fairy_Curtain/docs/motifs.png)
 
 **Editor motivů** (záložka Motivy): kreslení prstem nebo myší do mřížky 20 × 20, 9 barev + zhasnuto + vlastní odstín,
 výplň plochy, kapátko, „Ukázat na závěsu“ (60 s) i živý náhled. Uložit jde až 16 vlastních motivů (flash, NVS),
 upravit je nebo smazat. Vánoční motiv se dá vzít jako předloha („Upravit kopii“).
 
-Režimy obrazovek (automaticky / střídání / pevná obrazovka), noční režim, směr výhledu pro letadla
+**Pohyb motivů** (záložka Motivy): každému motivu, i vlastnímu, jde vybrat pohyb (posun čtyřmi směry, blikání, třpyt,
+sněžení, postupné kreslení) a rychlost. Posun a blikání dělá závěs sám, ostatní posílá ESP32 krok za krokem.
+
+**Upozornění** (záložka Displej): letadlo v okruhu nebo srážky přeruší to, co zrovna svítí, a závěs se pak vrátí zpátky.
+Každé jde nastavit zvlášť: po celou dobu, opakovaně, jednou, nebo nikdy. Na deskách bez PSRAM se místo radaru
+ukáže počasí, když prší nebo sněží.
+
+Režimy obrazovek (automaticky / střídání / motivy / pevná obrazovka), noční režim, směr výhledu pro letadla
 a ostatní nastavení fungují stejně jako u LED_Matrix_Panel.
 
 **Omezení závěsu:** každý bod umí jen barvu (odstín), bílou nebo zhasnuto – jas jen pro celý obrázek.
-Jeden obrázek se přes Bluetooth nahrává asi 3 s. Proto žádné vteřiny, animace ani posuvný text,
+Obrázek se nahrává přes Bluetooth, proto žádné vteřiny ani plynulé vlastní animace,
 radar ukazuje jen nejnovější snímek.
 
 ## Deska a nahrání firmwaru
@@ -46,7 +53,7 @@ radar ukazuje jen nejnovější snímek.
 Bluetooth zabere část vnitřní RAM, a radar proto potřebuje PSRAM. Klasické ESP32 a ESP32-C3 nestačí.
 
 1. Z [Releases](https://github.com/petus/ESP32_Fairy_Curtain/releases) stáhněte `.merged.bin` **pro svou desku**
-   (`ESP32_Fairy_Curtain_XIAO-ESP32-S3.merged.bin`, `…_XIAO-ESP32-S3-Plus…`, `…_LaskaKit-ESP32-S3-DEVKit…`).
+   (`ESP32_Fairy_Curtain_XIAO-ESP32-S3_vX.Y.Z.merged.bin`, `…_XIAO-ESP32-S3-Plus_v…`, `…_LaskaKit-ESP32-S3-DEVKit_v…`; `X.Y.Z` je verze).
    Soubor pro jinou velikost flash nenaběhne.
 2. Připojte desku: XIAO přes jeho USB-C, LaskaKit DEVKit přes USB-C označený **UART**.
 3. Na [esp32flasher.chiptron.cz](https://esp32flasher.chiptron.cz/) soubor nahrajte od adresy 0x0, pak stiskněte RESET.
@@ -126,11 +133,13 @@ Webové API (obrázek = 800 hex znaků, 400 bajtů barev řádek po řádku):
 
 | Metoda | Adresa | Co dělá |
 |--------|--------|---------|
-| GET  | `/api/motifs` | seznam: `builtin`, `user`, `userMax`, `chosen`, `cycle` |
+| GET  | `/api/motifs` | seznam: `builtin`, `user` (`on` = vybraný k promítání), `userMax`, `chosen`, `cycle` |
 | GET  | `/api/motif?id=N` | jeden motiv: `id`, `name`, `user`, `px` |
 | POST | `/api/motif/save` | `{id?, name, px}`; bez `id` nový motiv, vrací `id` |
 | POST | `/api/motif/delete` | `{id}`, jen vlastní motivy |
 | POST | `/api/motif/show` | `{id}`, přepne na obrazovku Motiv |
+| POST | `/api/motif/select` | `{id, on}` nebo `{all}`, výběr motivů k promítání |
+| POST | `/api/motif/fx` | `{id, fx, speed}`, pohyb motivu: `fx` 0 bez pohybu, 1 doleva, 2 doprava, 3 nahoru, 4 dolů, 5 blikání, 6 třpyt, 7 sněžení, 8 postupně; `speed` 0 až 2 |
 | POST | `/api/motif/preview` | `{px}`, obrázek na 60 s (náhled z editoru) |
 
 Id 0 až 14 jsou vánoční motivy (14 = PF s rokem), id 100 až 115 vlastní.
@@ -140,8 +149,19 @@ Id 0 až 14 jsou vánoční motivy (14 = PF s rokem), id 100 až 115 vlastní.
 Paket `AA cmd délka data… součet`. Obrázek = `D0(03) D0(00)`, 6× `DA` (79 bodů po
 `indexH indexL barva`, index = x · 20 + y), pauza 1,2 s, `D0(04) D0(01)`. Barva 0–180 = odstín / 2,
 254 zhasnuto, 255 bílá. Protokol rozluštil projekt
-[nzrutman/hello_fairy_ble](https://github.com/nzrutman/hello_fairy_ble) (PROTOCOL.md), časování je převzaté
-ze záznamu oficiální aplikace a nezkracuje se.
+[nzrutman/hello_fairy_ble](https://github.com/nzrutman/hello_fairy_ble) (PROTOCOL_CURTAIN.md).
+
+Pohyb: první bajt příkazu `D0(01)` je směr: 0 stojí, 5 bliká, 7 až 10 posun dokola nahoru / dolů / doleva / doprava,
+třetí bajt je rychlost 0 až 100. Obrázek se kvůli tomu znovu nenahrává.
+
+Rychlost překreslování (záložka Závěs):
+
+- **nejrychlejší**: jen změněné body, bez mazání. Celý obrázek po připojení, zapnutí, pravidelném obnovení a po použití IR ovladače.
+- **rychlé**: smazat a poslat jen rozsvícené body.
+- **pomalé**: všech 400 bodů s pakety a pauzami podle oficiální aplikace, asi 3,2 s.
+
+První dvě pokračují hned po odpovědi závěsu, pauza z aplikace slouží jen jako časový limit. Paket má vždy nejvýš 79 bodů (242 B), delší
+závěs neunese. Když se spojení ztratí hned po rychlém překreslení, přepne se ESP32 samo na pomalé.
 
 ## Struktura projektu
 
@@ -152,6 +172,7 @@ config.h            rozměry závěsu, barvy, časování Bluetooth, výchozí h
 fairy_ble.h/.cpp    Bluetooth spojení se závěsem (vlastní úloha, reconnect, keep-alive)
 frame.h/.cpp        obrázek 20×20, barvy, písma 3×5 a 3×7, otočení/zrcadlení
 screens.h/.cpp      hodiny, letadlo, počasí, radar, obrázky nastavení a test
+effects.h/.cpp      pohyb motivů (třpyt, sněžení, postupné kreslení)
 motifs.h/.cpp       vánoční knihovna (pixel art) a vlastní motivy v NVS
 station.h/.cpp      která obrazovka, noční režim, jas, napájení závěsu
 settings, wifi_setup, web, web_page, fetcher, net, time_sync, sun, adsb,
