@@ -9,7 +9,7 @@ stejně jako aplikace Hello Fairy a posílá mu celé obrázky 20 × 20.
 Data (adsb.fi, ČHMÚ, RainViewer, Open-Meteo), nastavení WiFi a webové rozhraní jsou převzaté
 z projektu [LED_Matrix_Panel](https://github.com/petus/LED_Matrix_Panel).
 
-![Náhled obrazovek](ESP32_Fairy_Curtain/docs/preview.png)
+![Náhled obrazovek](https://github.com/petus/ESP32_Fairy_Curtain/blob/main/docs/preview.png)
 
 ## Co zobrazuje
 
@@ -22,7 +22,7 @@ z projektu [LED_Matrix_Panel](https://github.com/petus/LED_Matrix_Panel).
 | Motiv | vánoční motiv z knihovny (stromeček, hvězda, kometa, vločka, sněhulák, zvonek, adventní věnec, dárek, cukrová hůlka, baňka, perníček, cesmína, Santova čepice, kapr, PF s rokem) nebo vlastní z editoru; jeden zvolený, nebo zaškrtnuté motivy dokola |
 | Nastavení | modrá WiFi + „AP“ (nastavovací síť), žlutá (připojuji), zelená + „OK“ (připojeno) |
 
-![Vánoční knihovna](ESP32_Fairy_Curtain/docs/motifs.png)
+![Vánoční knihovna](https://github.com/petus/ESP32_Fairy_Curtain/blob/main/docs/motifs.png)
 
 **Editor motivů** (záložka Motivy): kreslení prstem nebo myší do mřížky 20 × 20, 9 barev + zhasnuto + vlastní odstín,
 výplň plochy, kapátko, „Ukázat na závěsu“ (60 s) i živý náhled. Uložit jde až 16 vlastních motivů (flash, NVS),
