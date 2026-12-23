@@ -8,6 +8,7 @@
 #include "debug.h"
 #include "fairy_ble.h"
 #include "motifs.h"
+#include "effects.h"
 #include "frame.h"
 #include "screens.h"
 #include "sky_data.h"
@@ -58,6 +59,8 @@ Frame         s_preview;                 // the editor picture
 uint32_t      s_previewVer  = 0;         // +1 with every new editor picture
 uint16_t      s_motif       = 0;         // motif on the motif screen
 uint32_t      s_motifSince  = 0;         // when it was switched (cycling)
+uint8_t       s_fx          = 0;         // its effect; 0 on every other screen
+uint32_t      s_fxStepMs    = 0;         // last step of a drawn effect
 Frame         s_frame;                   // picture the curtain should show
 bool          s_haveFrame   = false;
 SemaphoreHandle_t s_frameMx = nullptr;   // s_frame is read by the web server
@@ -99,9 +102,15 @@ bool isNight(const struct tm& t, const Settings::Values& cfg) {
 // Rotation state
 uint8_t  s_rotIdx   = 0;                 // index into ROTATION
 uint32_t s_rotSince = 0;                 // current rotation screen shown since
-// "Now and then" aircraft in auto mode: cycle starts when an aircraft appears
-uint32_t s_planeCycleStart = 0;
-bool     s_planeAround     = false;
+// Alerts: an aircraft / rain interrupts the running screen
+struct Alert {
+  bool     active = false;               // the reason is there right now
+  bool     fresh  = false;               // ALERT_ONCE: this one is being announced
+  uint32_t start  = 0;                   // first shown (cycle start)
+  struct { uint32_t id, seenMs; } known[8] = {};   // already announced ones
+};
+Alert s_planeAlert, s_rainAlert;
+bool  s_planeByAlert = false;            // the aircraft screen was opened by its alert
 
 bool planeAvailable(const SkyData::State& s, const Settings::Values& cfg, uint32_t now) {
   const bool fresh = s.planeValid && (now - s.planeUpdatedMs) < 3UL * cfg.planePeriodS * 1000UL;
@@ -128,28 +137,71 @@ Screen clockOrForecast(const SkyData::State& s, const Settings::Values& cfg, uin
   return Screen::Clock;
 }
 
-// --- Auto -------------------------------------------------------------------
-Screen autoScreen(const SkyData::State& s, const Settings::Values& cfg, uint32_t now) {
-  if (s_night && cfg.nightClockOnly) return Screen::Clock;
+// --- Alerts -----------------------------------------------------------------
+uint32_t textId(const char* t) {                 // FNV-1a, never 0
+  uint32_t h = 2166136261u;
+  for (; *t; t++) { h ^= (uint8_t)*t; h *= 16777619u; }
+  return h ? h : 1;
+}
 
-  // Aircraft
-  const bool plane = planeAvailable(s, cfg, now);
-  if (plane && !s_planeAround) s_planeCycleStart = now;    // a new one appeared
-  s_planeAround = plane;
-  if (plane && cfg.autoPlane == 0) return Screen::Plane;   // at once
-  if (plane && cfg.autoPlane == 1) {                       // now and then
-    const uint32_t show   = cfg.autoPlaneShowS * 1000UL;
-    const uint32_t period = show + cfg.autoPlaneEveryS * 1000UL;
-    if ((now - s_planeCycleStart) % period < show) return Screen::Plane;
+// Was this one announced lately? Remembers it in a free or the oldest entry.
+bool alertKnown(Alert& a, uint32_t id, uint32_t now) {
+  uint8_t  slot = 0;
+  uint32_t slotAge = 0;
+  for (uint8_t i = 0; i < 8; i++) {
+    const uint32_t age = a.known[i].id ? now - a.known[i].seenMs : 0xFFFFFFFFu;
+    if (a.known[i].id == id) {
+      a.known[i].seenMs = now;
+      return age < ALERT_FORGET_MS;
+    }
+    if (age > slotAge) { slot = i; slotAge = age; }
+  }
+  a.known[slot].id     = id;
+  a.known[slot].seenMs = now;
+  return false;
+}
+
+// Should the alert be on the curtain now? present = its reason is there,
+// id = which one (another aircraft is a new alert for ALERT_ONCE).
+bool alertShows(Alert& a, uint8_t mode, bool present, uint32_t id,
+                const Settings::Values& cfg, uint32_t now) {
+  if (!present) { a.active = a.fresh = false; return false; }
+  if (!a.active) { a.active = true; a.start = now; }
+  const uint32_t show = cfg.autoPlaneShowS * 1000UL;
+  switch (mode) {
+    case ALERT_ALWAYS: return true;
+    case ALERT_REPEAT: return (now - a.start) % (show + cfg.autoPlaneEveryS * 1000UL) < show;
+    case ALERT_ONCE:
+      if (!alertKnown(a, id, now)) { a.fresh = true; a.start = now; }
+      if (a.fresh && now - a.start >= show) a.fresh = false;
+      return a.fresh;
+    default: return false;
+  }
+}
+
+// Screen of the alert that wants to be seen; false = none. Aircraft first.
+bool alertScreen(const SkyData::State& s, const Settings::Values& cfg, uint32_t now, Screen* out) {
+  if (alertShows(s_planeAlert, cfg.autoPlane, planeAvailable(s, cfg, now), textId(s.plane.hex), cfg, now)) {
+    s_planeByAlert = true;
+    *out = Screen::Plane;
+    return true;
   }
   // Keep the aircraft a moment after it left, so the screen does not flicker.
-  if (cfg.autoPlane == 0 && s_screen == Screen::Plane &&
-      now - s_screenSince < cfg.planeMinShowS * 1000UL) return Screen::Plane;
-
-  // Rain nearby -> radar instead of clock / forecast
-  if (rainAvailable(s, cfg)) return Screen::Radar;
-
-  return clockOrForecast(s, cfg, now);
+  if (s_planeByAlert && cfg.autoPlane == ALERT_ALWAYS && s_screen == Screen::Plane &&
+      now - s_screenSince < cfg.planeMinShowS * 1000UL) {
+    *out = Screen::Plane;
+    return true;
+  }
+  s_planeByAlert = false;
+  // Rain nearby: the radar; without PSRAM the weather, when it rains or snows
+  const bool radar = rainAvailable(s, cfg);
+  const bool wet   = !radar && !Fetcher::radarAvailable() &&
+                     forecastAvailable(s, cfg, now) && s.forecast.code >= 51;
+  if (alertShows(s_rainAlert, cfg.alertRain, radar || wet, 1, cfg, now)) {
+    *out = radar ? Screen::Radar : Screen::Forecast;
+    return true;
+  }
+  return false;
 }
 
 // --- Rotate -----------------------------------------------------------------
@@ -204,18 +256,28 @@ Screen chooseScreen(const SkyData::State& s, const Settings::Values& cfg,
   // "Display off at night" applies in every mode
   if (s_night && cfg.nightAction == 1) return Screen::Off;
 
-  switch (s_mode) {
+  // Mode that really runs (radar saved earlier, but no PSRAM now: automatic)
+  Station::Mode mode = s_mode;
+  if (mode == Station::Mode::Radar && !Fetcher::radarAvailable()) mode = Station::Mode::Auto;
+
+  // Alerts go over everything except the fixed aircraft / radar screen
+  const bool quiet = s_night && cfg.nightClockOnly;
+  if (!quiet && mode != Station::Mode::Plane && mode != Station::Mode::Radar &&
+      (mode == Station::Mode::Auto || cfg.alertAllModes)) {
+    Screen alert;
+    if (alertScreen(s, cfg, now, &alert)) return alert;
+  }
+
+  switch (mode) {
     case Station::Mode::Clock:    return Screen::Clock;
     case Station::Mode::Plane:    return Screen::Plane;
-    case Station::Mode::Radar:                 // saved earlier, but no PSRAM now: automatic
-      if (Fetcher::radarAvailable()) return Screen::Radar;
-      break;
+    case Station::Mode::Radar:    return Screen::Radar;
     case Station::Mode::Forecast: return Screen::Forecast;
     case Station::Mode::Rotate:   return rotateScreen(s, cfg, now);
     case Station::Mode::Motif:    return Screen::Motif;
     case Station::Mode::Auto:     break;
   }
-  return autoScreen(s, cfg, now);
+  return quiet ? Screen::Clock : clockOrForecast(s, cfg, now);
 }
 
 }  // namespace
@@ -245,7 +307,7 @@ void begin() {
 // Every screen is described by a small number ("key") made from what it shows.
 // Only when the key changes a new picture is drawn and handed to FairyBle,
 // which compares it again with the picture on the curtain – the curtain gets
-// a new upload (~3.5 s) only when at least one pixel really differs.
+// a new upload only when at least one pixel really differs.
 namespace {
 
 uint32_t mix(uint32_t h, uint32_t v) {          // FNV-1a style hash step
@@ -253,11 +315,35 @@ uint32_t mix(uint32_t h, uint32_t v) {          // FNV-1a style hash step
   return h;
 }
 
+void setFrame(const Frame& f) {
+  xSemaphoreTake(s_frameMx, portMAX_DELAY);
+  s_frame = f;
+  s_haveFrame = true;
+  xSemaphoreGive(s_frameMx);
+}
+
+FairyBle::Motion motionOf(uint8_t fx) {
+  static const uint8_t SPEED[Effects::SPEEDS] =
+    { FAIRY_MOVE_SPEED_SLOW, FAIRY_MOVE_SPEED_NORMAL, FAIRY_MOVE_SPEED_FAST };
+  FairyBle::Motion m;
+  m.animated = Effects::drawn(fx);
+  if (!Effects::native(fx)) return m;
+  m.speed = SPEED[Effects::speed(fx)];
+  switch (Effects::kind(fx)) {
+    case FX_LEFT:  m.dx = -1; break;
+    case FX_RIGHT: m.dx = 1;  break;
+    case FX_UP:    m.dy = -1; break;
+    case FX_DOWN:  m.dy = 1;  break;
+    default:       m.blink = true; break;
+  }
+  return m;
+}
+
 }  // namespace
 
 void update() {
   const uint32_t now = millis();
-  if (now - s_lastFrame < FRAME_INTERVAL_MS) return;
+  if (now - s_lastFrame < (Effects::drawn(s_fx) ? FRAME_INTERVAL_MS / 4 : FRAME_INTERVAL_MS)) return;
   s_lastFrame = now;
 
   const Settings::Values cfg = Settings::get();
@@ -275,6 +361,7 @@ void update() {
 
   SkyData::State& s = SkyData::lock();
   const Screen next = chooseScreen(s, cfg, timeOk, now);
+  const bool toMotif = next == Screen::Motif && s_screen != Screen::Motif;
   if (next != s_screen) {
     DEBUG_LOG("STAT", "Screen %s -> %s", screenName(s_screen), screenName(next));
     s_screen      = next;
@@ -289,18 +376,21 @@ void update() {
     s_havePlane = false;                         // gone – don't show an old one
   }
 
-  // Motif: the chosen one, or the next one every motifCycleS seconds
+  // Motif: the chosen one, or the selected ones in turn – the next one every
+  // motifCycleS seconds and whenever the motif screen comes back.
   if (cfg.motifCycle) {
-    if (!Motifs::exists(s_motif)) s_motif = cfg.motifId;
-    if (now - s_motifSince >= cfg.motifCycleS * 1000UL) {
-      if (s_screen == Screen::Motif && s_motifSince) s_motif = Motifs::next(s_motif);
-      s_motifSince = now ? now : 1;
+    const Motifs::Selection sel = { cfg.motifSelBuiltin, cfg.motifSelUser };
+    if (!Motifs::exists(s_motif) || !Motifs::selected(s_motif, sel) || toMotif ||
+        (s_screen == Screen::Motif && now - s_motifSince >= cfg.motifCycleS * 1000UL)) {
+      s_motif = Motifs::next(s_motif, sel, cfg.motifId);
+      s_motifSince = now;
     }
   } else {
     s_motif = cfg.motifId;
-    s_motifSince = 0;
   }
   if (!Motifs::exists(s_motif)) s_motif = 0;
+  s_fx = s_screen == Screen::Motif ? cfg.motifFx[Motifs::fxIndex(s_motif)] : 0;
+  const FairyBle::Motion motion = motionOf(s_fx);
 
   // What would this picture show? (settings are part of it: colours, mounting)
   uint32_t key = mix(2166136261u, (uint32_t)s_screen);
@@ -316,6 +406,7 @@ void update() {
       break;                                     // static pictures
     case Screen::Motif:
       key = mix(key, s_motif);
+      key = mix(key, Effects::drawn(s_fx) ? Effects::kind(s_fx) : 0);   // native: same picture
       key = mix(key, Motifs::version());
       key = mix(key, timeOk ? (uint32_t)(local.tm_year * 12 + local.tm_mon) : 0);   // "PF <year>"
       break;
@@ -347,7 +438,16 @@ void update() {
 
   if (s_haveKey && key == s_lastKey) {
     SkyData::unlock();
-    FairyBle::show(s_frame, bright);             // brightness may have changed
+    // Next step of a drawn effect – only when the curtain has the previous one
+    const uint32_t since = now - s_fxStepMs;
+    if (Effects::drawn(s_fx) && since >= Effects::stepMs(s_fx) &&
+        (FairyBle::delivered() || since >= FX_STEP_OFFLINE_MS)) {
+      Frame f;
+      Effects::step(f);
+      s_fxStepMs = now;
+      setFrame(f);
+    }
+    FairyBle::show(s_frame, bright, motion);     // brightness / movement may have changed
     return;
   }
   s_lastKey  = key;
@@ -363,6 +463,11 @@ void update() {
     case Screen::Preview:    f = s_preview;          break;
     case Screen::Motif:
       Motifs::render(s_motif, f, timeOk ? &local : nullptr);
+      if (Effects::drawn(s_fx)) {
+        Effects::start(f, s_fx, esp_random());
+        Effects::step(f);
+        s_fxStepMs = now;
+      }
       break;
     case Screen::Clock:
       Screens::clock(f, timeOk ? &local : nullptr, cfg);
@@ -381,11 +486,8 @@ void update() {
   }
   SkyData::unlock();
 
-  xSemaphoreTake(s_frameMx, portMAX_DELAY);
-  s_frame = f;
-  s_haveFrame = true;
-  xSemaphoreGive(s_frameMx);
-  FairyBle::show(f, bright);
+  setFrame(f);
+  FairyBle::show(f, bright, motion);
 }
 
 void showTest() {
@@ -402,6 +504,8 @@ void showPreview(const Frame& f) {
 }
 
 uint16_t currentMotif() { return s_motif; }
+
+uint8_t currentFx() { return s_fx; }
 
 bool currentFrame(Frame* out) {
   if (!s_frameMx) return false;

@@ -59,9 +59,9 @@ namespace Settings {
     uint8_t  rotateMask;          // bit 0 clock, 1 forecast, 2 radar, 3 aircraft, 4 motif
     uint16_t rotateS;
     bool     rotateRadarDry;
-    uint8_t  autoPlane;           // auto mode: 0 at once, 1 now and then, 2 never
-    uint16_t autoPlaneEveryS;
-    uint16_t autoPlaneShowS;
+    uint8_t  autoPlane;           // aircraft alert, ALERT_*
+    uint16_t autoPlaneEveryS;     // alerts: pause before it is shown again
+    uint16_t autoPlaneShowS;      // alerts: shown this long
     // Brightness and night
     uint8_t  brightDay;           // percent 1..100
     uint8_t  brightNight;
@@ -79,8 +79,18 @@ namespace Settings {
     uint16_t fairyRefreshMin;     // send the same picture again (0 = never)
     // Motifs (added in 0.1.1 – new fields always at the end)
     uint16_t motifId;             // Motifs id shown on the motif screen
-    bool     motifCycle;          // go through all motifs in turn
+    bool     motifCycle;          // go through the selected motifs in turn
     uint16_t motifCycleS;         // seconds per motif when cycling
+    // Added later. extMark tells real values from padding bytes of an older,
+    // shorter blob; a wrong mark resets everything below it to defaults.
+    uint16_t extMark;             // SETTINGS_EXT_MARK
+    uint8_t  fairySpeed;          // FAIRY_SPEED_*
+    uint8_t  alertRain;           // rain alert, ALERT_*
+    bool     alertAllModes;       // alerts also outside the automatic mode
+    uint16_t motifSelUser;        // selected own motifs, bit per slot
+    uint32_t motifSelBuiltin;     // selected built-in motifs, bit per id
+    uint16_t extMark2;            // same guard for the fields below
+    uint8_t  motifFx[48];         // Effects::pack() per motif, index = Motifs::fxIndex()
   };
 
   /// Load from flash (defaults when empty or from another layout).

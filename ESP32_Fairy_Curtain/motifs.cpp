@@ -11,6 +11,7 @@
  * 16 motifs take about 7 kB of the 20 kB NVS partition.
  */
 #include "motifs.h"
+#include "effects.h"
 #include "config.h"
 #include "debug.h"
 
@@ -342,6 +343,7 @@ constexpr uint8_t ART_COUNT = sizeof(BUILTIN) / sizeof(BUILTIN[0]);
 // The last built-in motif is drawn in code: "PF" + the coming year.
 constexpr uint8_t PF_ID       = ART_COUNT;
 constexpr uint8_t BUILTIN_ALL = ART_COUNT + 1;
+static_assert(BUILTIN_ALL <= 32, "Motifs::Selection has 32 bits for built-in motifs");
 
 constexpr const char* NVS_NS = "fcmotifs";
 constexpr uint8_t STORED_VER = 1;
@@ -523,21 +525,45 @@ bool remove(uint16_t id) {
   return true;
 }
 
-uint16_t next(uint16_t id) {
+bool selected(uint16_t id, const Selection& sel) {
+  const int slot = slotOf(id);
+  if (slot >= 0) return sel.user & (1u << slot);
+  return id < BUILTIN_ALL && (sel.builtin & (1u << id));
+}
+
+void select(uint16_t id, bool on, Selection& sel) {
+  const int slot = slotOf(id);
+  if (slot >= 0) {
+    if (on) sel.user |= (1u << slot); else sel.user &= ~(1u << slot);
+  } else if (id < BUILTIN_ALL) {
+    if (on) sel.builtin |= (1u << id); else sel.builtin &= ~(1u << id);
+  }
+}
+
+uint16_t next(uint16_t id, const Selection& sel, uint16_t fallback) {
   // Order: built-in 0..BUILTIN_ALL-1, then the used user slots
   for (int step = 0; step < BUILTIN_ALL + USER_MAX + 1; step++) {
     if (id < BUILTIN_ALL - 1)            id++;
     else if (id == BUILTIN_ALL - 1)      id = USER_BASE;
     else if (id < USER_BASE + USER_MAX - 1 && id >= USER_BASE) id++;
     else                                  id = 0;
-    if (exists(id)) return id;
+    if (exists(id) && selected(id, sel)) return id;
   }
-  return 0;
+  return fallback;
 }
 
 uint32_t version() { return s_version; }
 
-void listJson(JsonObject o, uint8_t lang) {
+uint8_t fxIndex(uint16_t id) {
+  const int slot = slotOf(id);
+  return slot >= 0 ? 32 + slot : id & 31;
+}
+
+void listJson(JsonObject o, uint8_t lang, const Selection& sel, const uint8_t* fx) {
+  auto effect = [&](JsonObject m, uint16_t id) {
+    m["fx"]    = Effects::kind(fx[fxIndex(id)]);
+    m["speed"] = Effects::speed(fx[fxIndex(id)]);
+  };
   char nm[MOTIF_NAME_LEN + 8];
   JsonArray b = o["builtin"].to<JsonArray>();
   for (uint8_t i = 0; i < BUILTIN_ALL; i++) {
@@ -545,6 +571,8 @@ void listJson(JsonObject o, uint8_t lang) {
     m["id"] = i;
     name(i, lang, nm, sizeof(nm));
     m["name"] = (const char*)nm;                    // copied (pointer to a local buffer)
+    m["on"]   = selected(i, sel);
+    effect(m, i);
   }
   JsonArray u = o["user"].to<JsonArray>();
   for (uint8_t i = 0; i < USER_MAX; i++) {
@@ -552,6 +580,8 @@ void listJson(JsonObject o, uint8_t lang) {
     JsonObject m = u.add<JsonObject>();
     m["id"] = USER_BASE + i;
     m["name"] = (const char*)s_names[i];
+    m["on"]   = selected(USER_BASE + i, sel);
+    effect(m, USER_BASE + i);
   }
   o["userMax"] = USER_MAX;
 }

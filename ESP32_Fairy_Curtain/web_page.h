@@ -53,6 +53,8 @@ progress{width:100%}
 .mt{border:1px solid var(--ln);border-radius:10px;padding:6px;text-align:center;font-size:12px}.mt.on{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac)}
 .mt canvas{width:100%;aspect-ratio:1;background:#0b0c0e;border-radius:6px;display:block;margin-bottom:4px}
 .mt .mb{display:flex;gap:4px;justify-content:center;flex-wrap:wrap;margin-top:4px}
+.mt select{width:100%;font-size:11px;padding:3px 4px;margin-top:4px;border:1px solid var(--ln);background:var(--bg);color:var(--tx);border-radius:6px}
+.ms{display:flex;gap:5px;align-items:center;justify-content:center;cursor:pointer}.ms input{width:16px;height:16px;flex:none}
 .mt button{font:inherit;font-size:11px;padding:3px 7px;border:1px solid var(--ln);background:var(--bg);color:var(--tx);border-radius:6px;cursor:pointer}
 #ecv{display:block;width:100%;max-width:400px;aspect-ratio:1;margin:0 auto;background:#0b0c0e;border-radius:10px;touch-action:none;cursor:crosshair}
 .pal{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:10px 0}
@@ -70,7 +72,7 @@ footer{max-width:760px;margin:0 auto;padding:8px 16px 28px;text-align:center;col
  <div class="card"><h2>Právě teď</h2><div class="kv" id="st"></div></div>
  <div class="card"><h2>Obrazovka</h2>
   <div class="seg" id="modes"><button data-m="AUTO">Automaticky</button><button data-m="ROTATE">Střídání</button><button data-m="CLOCK">Hodiny</button><button data-m="PLANE">Letadlo</button><button data-m="RADAR">Radar</button><button data-m="FORECAST">Předpověď</button><button data-m="MOTIF">Motiv</button></div>
-  <p class="mut">Automaticky: hodiny a občas předpověď, při dešti v okruhu radar, letadlo podle nastavení. Střídání: vybrané obrazovky dokola. Volba se pamatuje i po restartu. Nastavení je v záložce Displej.</p></div>
+  <p class="mut">Automaticky: hodiny a občas předpověď. Střídání: vybrané obrazovky dokola. Motiv: motivy vybrané v záložce Motivy. Letadlo a srážky je mohou přerušit jako upozornění. Volba se pamatuje i po restartu, nastavení je v záložce Displej.</p></div>
 </section>
 
 <section id="s-zaves">
@@ -81,6 +83,7 @@ footer{max-width:760px;margin:0 auto;padding:8px 16px 28px;text-align:center;col
   <div class="row"><label>Ovládat závěs<small>vypnuto = Bluetooth se uvolní pro aplikaci Hello Fairy</small></label><input type="checkbox" data-k="fairyOn"></div>
   <div class="row"><label>Adresa závěsu<small>prázdné = první nalezený „Hello Fairy“, pak se zapamatuje</small></label><input type="text" maxlength="17" placeholder="be:29:75:01:12:4d" data-k="fairyMac"></div>
   <div class="list" id="seen"></div>
+  <div class="row"><label>Překreslování<small>nejrychlejší posílá jen změny; když se objeví chybné body, zvolte pomalejší</small></label><select data-k="fairySpeed" data-type="int"><option value="2">nejrychlejší</option><option value="1">rychlé</option><option value="0">pomalé, jistota</option></select></div>
   <div class="row"><label>Znovu poslat obrázek<small>minuty, 0 = nikdy; vrátí obrázek po přepnutí ovladačem</small></label><input type="number" min="0" max="1440" data-k="fairyRefresh"></div>
  </div>
  <div class="card"><h2>Montáž</h2>
@@ -92,13 +95,16 @@ footer{max-width:760px;margin:0 auto;padding:8px 16px 28px;text-align:center;col
 </section>
 
 <section id="s-motivy">
+ <div class="card"><h2>Přehrávání</h2>
+  <p class="mut">U každého motivu zaškrtněte, jestli se má promítat. Vybrané motivy se střídají dokola v režimu Motiv (záložka Stav) a při střídání obrazovek (záložka Displej).</p>
+  <div class="row"><label>Střídat vybrané motivy<small>jinak svítí jen jeden, zvolený tlačítkem Zobrazit</small></label><input type="checkbox" data-k="motifCycle"></div>
+  <div class="row"><label>Jeden motiv<small>sekundy, aspoň 10</small></label><input type="number" min="10" max="3600" data-k="motifCycleS"></div>
+  <div class="btns"><button class="btn sec" onclick="motSelAll(true)">Vybrat vše</button><button class="btn sec" onclick="motSelAll(false)">Zrušit výběr</button></div>
+  <p class="mut">Pod každým motivem jde vybrat pohyb a rychlost. Posun a blikání dělá závěs sám. Třpyt, sněžení a postupné kreslení posílá ESP32 krok za krokem, nejplynulejší jsou s překreslováním „nejrychlejší“ (záložka Závěs). Náhled je jen orientační.</p>
+  <p class="mut" id="mselcnt"></p>
+ </div>
  <div class="card"><h2>Vánoční knihovna</h2><div class="mgrid" id="mlib"></div></div>
  <div class="card"><h2>Moje motivy <span class="mut" id="mcnt"></span></h2><div class="mgrid" id="muser"></div><p class="mut" id="mnone">Zatím žádné. Nakreslete si vlastní v editoru níže.</p></div>
- <div class="card"><h2>Přehrávání</h2>
-  <p class="mut">Motiv ukáže režim <b>Motiv</b> na záložce Stav, nebo střídání obrazovek na záložce Displej.</p>
-  <div class="row"><label>Střídat všechny motivy<small>jinak jen ten vybraný</small></label><input type="checkbox" data-k="motifCycle"></div>
-  <div class="row"><label>Jeden motiv<small>sekundy, aspoň 10</small></label><input type="number" min="10" max="3600" data-k="motifCycleS"></div>
- </div>
  <div class="card"><h2>Editor</h2>
   <div class="row"><label>Název</label><input type="text" id="ename" maxlength="23" placeholder="Můj motiv"></div>
   <p class="mut" id="einfo"></p>
@@ -106,7 +112,7 @@ footer{max-width:760px;margin:0 auto;padding:8px 16px 28px;text-align:center;col
   <div class="pal" id="epal"></div>
   <div class="row"><label>Vlastní barva<small>odstín, závěs neumí jas jednotlivých bodů</small></label><input type="range" id="ehue" min="0" max="180" value="45"></div>
   <div class="seg" id="etools"><button data-t="pen" class="on">Kreslit</button><button data-t="fill">Vyplnit plochu</button><button data-t="pick">Kapátko</button></div>
-  <div class="row"><label>Živě na závěsu<small>každá změna se pošle na závěs (asi 3 s zpoždění)</small></label><input type="checkbox" id="elive"></div>
+  <div class="row"><label>Živě na závěsu<small>každá změna se pošle na závěs (s malým zpožděním)</small></label><input type="checkbox" id="elive"></div>
   <div class="btns"><button class="btn" onclick="edSave(false)">Uložit</button><button class="btn sec" onclick="edSave(true)">Uložit jako nový</button>
    <button class="btn sec" onclick="edPreview()">Ukázat na závěsu</button><button class="btn sec" onclick="edNew()">Nový</button><button class="btn sec" onclick="edClear()">Vymazat</button></div>
  </div>
@@ -156,7 +162,7 @@ footer{max-width:760px;margin:0 auto;padding:8px 16px 28px;text-align:center;col
 
 <section id="s-radar">
  <div class="card"><h2>Srážkový radar</h2>
-  <p class="warn" id="radarNo" hidden>Tato deska nemá přídavnou paměť (PSRAM), na radar jí nestačí paměť. Radar funguje s deskou ESP32-S3 s PSRAM, například N16R8.</p>
+  <p class="warn" id="radarNo" hidden>Tato deska nemá přídavnou paměť (PSRAM), na radar jí nestačí paměť. Radar funguje s deskou ESP32-S3 s PSRAM, například Seeed XIAO ESP32-S3.</p>
   <div class="row"><label>Zobrazovat radar</label><input type="checkbox" data-k="radarOn"></div>
   <div class="row"><label>Zdroj dat</label><select data-k="radarSrc" data-type="int"><option value="0">ČHMÚ</option><option value="2">RainViewer</option></select></div>
   <div class="row"><label>Okruh srážek<small>km od polohy, 5–500</small></label><input type="number" min="5" max="500" data-k="rainRadius"></div>
@@ -181,11 +187,13 @@ footer{max-width:760px;margin:0 auto;padding:8px 16px 28px;text-align:center;col
 </section>
 
 <section id="s-displej">
- <div class="card"><h2>Automatický režim</h2>
-  <div class="row"><label>Letadla<small>když je letadlo v okruhu nebo ve výhledu</small></label><select data-k="autoPlane" data-type="int"><option value="0">ukázat ihned</option><option value="1">ukazovat občas</option><option value="2">nikdy</option></select></div>
-  <div class="row"><label>Občas: zobrazit na<small>sekundy</small></label><input type="number" min="10" max="600" data-k="autoPlaneShow"></div>
-  <div class="row"><label>Občas: pauza mezi<small>sekundy</small></label><input type="number" min="10" max="3600" data-k="autoPlaneEvery"></div>
-  <p class="mut">Jinak hodiny a předpověď (nastavení v záložce Hodiny a počasí), při dešti v okruhu radar.</p>
+ <div class="card"><h2>Upozornění</h2>
+  <p class="mut">Upozornění přeruší to, co zrovna svítí, a pak se závěs vrátí zpátky.</p>
+  <div class="row"><label>Letadlo<small>když je letadlo v okruhu nebo ve výhledu</small></label><select data-k="autoPlane" data-type="int"><option value="0">po celou dobu</option><option value="1">opakovaně</option><option value="3">jednou</option><option value="2">nikdy</option></select></div>
+  <div class="row"><label>Srážky<small>radar, když prší v okruhu; bez radaru počasí, když prší nebo sněží</small></label><select data-k="alertRain" data-type="int"><option value="0">po celou dobu</option><option value="1">opakovaně</option><option value="3">jednou</option><option value="2">nikdy</option></select></div>
+  <div class="row"><label>Zobrazit na<small>sekundy; pro opakovaně a jednou</small></label><input type="number" min="10" max="600" data-k="autoPlaneShow"></div>
+  <div class="row"><label>Opakovat po<small>sekundy</small></label><input type="number" min="10" max="3600" data-k="autoPlaneEvery"></div>
+  <div class="row"><label>I mimo automatický režim<small>přeruší také střídání, motivy, hodiny a předpověď</small></label><input type="checkbox" data-k="alertAll"></div>
  </div>
  <div class="card"><h2>Střídání obrazovek</h2>
   <div class="row"><label>Hodiny</label><input type="checkbox" data-k="rotClock"></div>
@@ -193,8 +201,8 @@ footer{max-width:760px;margin:0 auto;padding:8px 16px 28px;text-align:center;col
   <div class="row"><label>Radar</label><input type="checkbox" data-k="rotRadar"></div>
   <div class="row"><label>Radar i bez deště<small>jinak se bez srážek v okruhu přeskočí</small></label><input type="checkbox" data-k="rotRadarDry"></div>
   <div class="row"><label>Letadlo<small>přeskočí se, když žádné neletí</small></label><input type="checkbox" data-k="rotPlane"></div>
-  <div class="row"><label>Motiv<small>vybraný vánoční nebo vlastní motiv</small></label><input type="checkbox" data-k="rotMotif"></div>
-  <div class="row"><label>Interval<small>sekundy na obrazovku, aspoň 10 – jeden obrázek se nahrává asi 3,5 s</small></label><input type="number" min="10" max="3600" data-k="rotS"></div>
+  <div class="row"><label>Motiv<small>motivy vybrané v záložce Motivy</small></label><input type="checkbox" data-k="rotMotif"></div>
+  <div class="row"><label>Interval<small>sekundy na obrazovku, aspoň 10</small></label><input type="number" min="10" max="3600" data-k="rotS"></div>
  </div>
  <div class="card"><h2>Jas</h2>
   <div class="row"><label>Ve dne <small id="bdv"></small></label><input type="range" min="1" max="100" data-k="brightDay" oninput="bdv.textContent=this.value+' %'"></div>
@@ -235,8 +243,9 @@ footer{max-width:760px;margin:0 auto;padding:8px 16px 28px;text-align:center;col
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 // English texts, keyed by the Czech text of the page
-const EN={'Tato deska nemá přídavnou paměť (PSRAM), na radar jí nestačí paměť. Radar funguje s deskou ESP32-S3 s PSRAM, například N16R8.':'This board has no extra memory (PSRAM), it does not have enough memory for the radar. The radar works with an ESP32-S3 board with PSRAM, for example N16R8.','načítám…':'loading…','Právě teď':'Right now','Obrazovka':'Screen','Automaticky':'Automatic','Střídání':'Rotation','Hodiny':'Clock','Letadlo':'Aircraft','Předpověď':'Forecast',
-'Automaticky: hodiny a občas předpověď, při dešti v okruhu radar, letadlo podle nastavení. Střídání: vybrané obrazovky dokola. Volba se pamatuje i po restartu. Nastavení je v záložce Displej.':'Automatic: the clock and now and then the forecast, the radar when it rains nearby, aircraft as set. Rotation: the chosen screens in turn. The choice is kept over a restart. Settings are on the Display tab.',
+const EN={'Pod každým motivem jde vybrat pohyb a rychlost. Posun a blikání dělá závěs sám. Třpyt, sněžení a postupné kreslení posílá ESP32 krok za krokem, nejplynulejší jsou s překreslováním „nejrychlejší“ (záložka Závěs). Náhled je jen orientační.':'Choose a movement and its speed under each motif. Scrolling and blinking are done by the curtain itself. Twinkle, snowfall and drawing line by line are sent step by step by the ESP32 and run best with redrawing set to "fastest" (Curtain tab). The preview is only approximate.','Překreslování':'Redrawing','nejrychlejší posílá jen změny; když se objeví chybné body, zvolte pomalejší':'the fastest sends only changes; if wrong points appear, choose a slower one','nejrychlejší':'fastest','rychlé':'fast','pomalé, jistota':'slow, safest','U každého motivu zaškrtněte, jestli se má promítat. Vybrané motivy se střídají dokola v režimu Motiv (záložka Stav) a při střídání obrazovek (záložka Displej).':'Tick the motifs you want to show. The selected ones take turns in the Motif mode (Status tab) and in the screen rotation (Display tab).','Střídat vybrané motivy':'Go through the selected motifs','jinak svítí jen jeden, zvolený tlačítkem Zobrazit':'otherwise only the one chosen with the Show button','Vybrat vše':'Select all','Zrušit výběr':'Select none','po celou dobu':'as long as it lasts','opakovaně':'repeatedly','jednou':'once','Upozornění':'Alerts','Upozornění přeruší to, co zrovna svítí, a pak se závěs vrátí zpátky.':'An alert interrupts whatever is on the curtain, then the curtain goes back.','Srážky':'Rain and snow','radar, když prší v okruhu; bez radaru počasí, když prší nebo sněží':'the radar when it rains nearby; without the radar the weather when it rains or snows','Zobrazit na':'Show for','sekundy; pro opakovaně a jednou':'seconds; for repeatedly and once','Opakovat po':'Repeat after','I mimo automatický režim':'Also outside the automatic mode','přeruší také střídání, motivy, hodiny a předpověď':'also interrupts the rotation, motifs, clock and forecast',
+'Tato deska nemá přídavnou paměť (PSRAM), na radar jí nestačí paměť. Radar funguje s deskou ESP32-S3 s PSRAM, například Seeed XIAO ESP32-S3.':'This board has no extra memory (PSRAM), it does not have enough memory for the radar. The radar works with an ESP32-S3 board with PSRAM, for example Seeed XIAO ESP32-S3.','načítám…':'loading…','Právě teď':'Right now','Obrazovka':'Screen','Automaticky':'Automatic','Střídání':'Rotation','Hodiny':'Clock','Letadlo':'Aircraft','Předpověď':'Forecast',
+'Automaticky: hodiny a občas předpověď. Střídání: vybrané obrazovky dokola. Motiv: motivy vybrané v záložce Motivy. Letadlo a srážky je mohou přerušit jako upozornění. Volba se pamatuje i po restartu, nastavení je v záložce Displej.':'Automatic: the clock and now and then the forecast. Rotation: the chosen screens in turn. Motif: the motifs selected on the Motifs tab. Aircraft and rain can interrupt them as alerts. The choice is kept over a restart, settings are on the Display tab.',
 'Připojení':'Connection','Připojit k síti':'Connect to a network','Název sítě (SSID)':'Network name (SSID)','Heslo':'Password','Připojit':'Connect','Nalezené sítě':'Networks found','Zapomenout síť':'Forget the network',
 'Zařízení zapomene domácí WiFi a znovu vytvoří vlastní síť pro nastavení.':'The device forgets the home WiFi and opens its own set-up network again.','Zapomenout':'Forget',
 'Kde závěs je':'Where the curtain is','Hledat obec':'Search a town','potřebuje internet v telefonu / počítači':'needs internet on this phone / computer','např. Brno':'e.g. Vienna','Název místa':'Place name','Zeměpisná šířka':'Latitude','Zeměpisná délka':'Longitude',
@@ -253,8 +262,8 @@ const EN={'Tato deska nemá přídavnou paměť (PSRAM), na radar jí nestačí 
 'Typ':'Type','ručičkové':'analog','digitální':'digital','Vteřiny':'Seconds','Datum':'Date','Ručičky':'Hands','Číslice (digitální)':'Digits (digital)','Ciferník':'Dial','značky hodin, minutové jsou tmavší':'hour marks, minute marks are dimmer',
 'Den v týdnu a měsíc':'Weekday and month','u digitálních celý řádek s datem':'digital: the whole date line','Den a rok':'Day and year','Předpověď počasí':'Weather forecast','Zobrazovat předpověď':'Show the forecast',
 'Zobrazovat počasí':'Show the weather','ikona a teplota teď, data Open-Meteo':'icon and temperature now, data Open-Meteo','Hodiny mezi předpověďmi':'Clock between forecasts','sekundy':'seconds','Předpověď zobrazit na':'Show the forecast for',
-'Automatický režim':'Automatic mode','Letadla':'Aircraft','když je letadlo v okruhu nebo ve výhledu':'when an aircraft is within the radius or in the view','ukázat ihned':'show at once','ukazovat občas':'now and then','nikdy':'never',
-'Občas: zobrazit na':'Now and then: show for','Občas: pauza mezi':'Now and then: pause','Jinak hodiny a předpověď (nastavení v záložce Hodiny a počasí), při dešti v okruhu radar.':'Otherwise the clock and the forecast (settings on the Clock & weather tab), the radar when it rains nearby.',
+'Letadla':'Aircraft','když je letadlo v okruhu nebo ve výhledu':'when an aircraft is within the radius or in the view','nikdy':'never',
+
 'Střídání obrazovek':'Screen rotation','Radar i bez deště':'Radar also without rain','jinak se bez srážek v okruhu přeskočí':'otherwise skipped when it does not rain nearby','přeskočí se, když žádné neletí':'skipped when there is none',
 'sekundy na obrazovku':'seconds per screen','Jas':'Brightness','Ve dne':'Day','V noci':'At night','Noční režim':'Night mode','Kdy je noc':'When is night','podle času':'by time','od západu do východu slunce':'sunset to sunrise','Od':'From','Do':'To',
 'ztlumit':'dim','vypnout závěs':'curtain off','V noci jen hodiny':'Clock only at night','bez letadel a radaru':'no aircraft and radar',
@@ -274,15 +283,15 @@ const EN={'Tato deska nemá přídavnou paměť (PSRAM), na radar jí nestačí 
 'Závěs ukazuje výřez 20 × 20 bodů kolem polohy (asi 120 × 120 km), bílý bod je poloha. Jen nejnovější snímek – animace by byla na závěs příliš pomalá.':'The curtain shows 20 × 20 points around the position (about 120 × 120 km), the white point is the position. Only the newest frame – an animation would be too slow for the curtain.',
 'Barva času':'Time colour','pod časem, malým písmem':'below the time, small digits','Barva data':'Date colour',
 'Závěs neumí jas jednotlivých bodů, jen barvu – proto žádné vteřiny ani stíny.':'The curtain has no per-point brightness, only colour – so no seconds and no shading.',
-'sekundy na obrazovku, aspoň 10 – jeden obrázek se nahrává asi 3,5 s':'seconds per screen, at least 10 – one picture takes about 3.5 s to upload',
+'sekundy na obrazovku, aspoň 10':'seconds per screen, at least 10',
 'bílá':'white','červená':'red','oranžová':'orange','žlutá':'yellow','zelená':'green','tyrkysová':'cyan','modrá':'blue','fialová':'violet','růžová':'pink','Londýn':'London','Východní Evropa':'Eastern Europe','vlastní…':'custom…',
 'Motivy':'Motifs','Motiv':'Motif','Vánoční knihovna':'Christmas library','Moje motivy':'My motifs','Zatím žádné. Nakreslete si vlastní v editoru níže.':'None yet. Draw your own in the editor below.',
-'Přehrávání':'Playback','Motiv ukáže režim':'A motif is shown by the','na záložce Stav, nebo střídání obrazovek na záložce Displej.':'mode on the Status tab, or by the screen rotation on the Display tab.',
-'Střídat všechny motivy':'Go through all motifs','jinak jen ten vybraný':'otherwise only the chosen one','Jeden motiv':'One motif','sekundy, aspoň 10':'seconds, at least 10',
+'Přehrávání':'Playback',
+'Jeden motiv':'One motif','sekundy, aspoň 10':'seconds, at least 10',
 'Editor':'Editor','Název':'Name','Můj motiv':'My motif','Vlastní barva':'Custom colour','odstín, závěs neumí jas jednotlivých bodů':'hue, the curtain has no per-point brightness',
-'Kreslit':'Draw','Vyplnit plochu':'Fill area','Kapátko':'Pick colour','Živě na závěsu':'Live on the curtain','každá změna se pošle na závěs (asi 3 s zpoždění)':'every change is sent to the curtain (about 3 s delay)',
+'Kreslit':'Draw','Vyplnit plochu':'Fill area','Kapátko':'Pick colour','Živě na závěsu':'Live on the curtain','každá změna se pošle na závěs (s malým zpožděním)':'every change is sent to the curtain (with a small delay)',
 'Uložit':'Save','Uložit jako nový':'Save as new','Ukázat na závěsu':'Show on the curtain','Nový':'New','Vymazat':'Clear',
-'vybraný vánoční nebo vlastní motiv':'the chosen Christmas or own motif'};
+'motivy vybrané v záložce Motivy':'the motifs selected on the Motifs tab'};
 let lang='cs';const L=(c,e)=>lang=='en'?e:c;
 // Swap every known text node / placeholder to the current language (the Czech
 // original is kept on the node, so switching back works too).
@@ -349,11 +358,12 @@ async function status(){try{const s=await api('/api/status');
   [L('Déšť v okruhu','Rain nearby'),r.nearby?`${L('ano','yes')} – ${r.nearestKm} km, ${L('až','up to')} ${r.maxDbz} dBZ`:L('ne','no')],
   [L('Paměť','Memory'),`${Math.round(s.heap/1024)} kB ${L('volné, největší blok','free, largest block')} ${Math.round(s.heapMax/1024)} kB`],[L('Běží','Uptime'),fmtUp(s.uptime)]]);
  const c=s.curtain||{},cs=CST[c.state]||[c.state,c.state];
- preview(s.frame);$('#pvt').textContent=(lang=='en'?s.screen:(SCR[s.screen]||s.screen))+' · '+L(cs[0],cs[1]);
+ if(s.fx&&s.frame){const k=s.frame+s.fx+s.fxSpeed;if(!PVF||PVF.k!=k){PVF=fxNew(hexToPx(s.frame),s.fx,s.fxSpeed);PVF.k=k}}else{PVF=null;preview(s.frame)}
+ $('#pvt').textContent=(lang=='en'?s.screen:(SCR[s.screen]||s.screen))+' · '+L(cs[0],cs[1]);
  const er=c.error?(CERR[c.error]||[c.error,c.error]):null;
  kv($('#cst'),[[L('Stav','State'),L(cs[0],cs[1])+(c.connectedS!==undefined?` (${fmtUp(c.connectedS)})`:'')],[L('Závěs','Curtain'),c.addr?`${c.name||''} ${c.addr} · ${c.rssi} dBm`:'–'],
   [L('Typ','Type'),c.fw?`fw ${c.fw} · ${c.model} · ${c.leds} LED ${c.cols}×${c.rows}`+(c.mismatch?L(' · POZOR: není to závěs 20×20',' · WARNING: not the 20×20 curtain'):''):'–'],
-  ['MTU',c.mtu||'–'],[L('Obrázky','Pictures'),`${c.uploads||0} ${L('odesláno','sent')}`+(c.uploadFails?`, ${c.uploadFails} ${L('přerušeno','interrupted')}`:'')+(c.lastUploadAgo!==undefined?` · ${L('poslední před','last')} ${c.lastUploadAgo} s (${(c.lastUploadMs/1000).toFixed(1)} s)`:'')],
+  ['MTU',c.mtu||'–'],[L('Obrázky','Pictures'),`${c.uploads||0} ${L('odesláno','sent')}`+(c.uploadFails?`, ${c.uploadFails} ${L('přerušeno','interrupted')}`:'')+(c.lastUploadAgo!==undefined?` · ${L('poslední před','last')} ${c.lastUploadAgo} s (${(c.lastUploadMs/1000).toFixed(1)} s, ${L({full:'celý',lit:'celý, rychle',changes:'jen změny'}[c.lastKind]||'',{full:'whole',lit:'whole, fast',changes:'changes only'}[c.lastKind]||'')}${c.lastSteps?`, ${L('potvrzeno','answered')} ${c.lastAcks}/${c.lastSteps}`:''})`:'')],
   [L('Napájení','Power'),(c.power?L('zapnuto','on'):L('vypnuto','off'))+` · ${L('jas','brightness')} ${c.bright} %`],
   [L('Poslední chyba','Last error'),er?`${L(er[0],er[1])} (${L('před','')} ${c.errorAgo} s${lang=='en'?' ago':''})`:'–']]);
  $('#seen').innerHTML=(c.seen||[]).map(d=>`<div onclick="chooseCurtain('${d.addr}')">${(d.name||'?').replace(/</g,'&lt;')} <span class="mut">${d.addr} · ${d.rssi} dBm</span></div>`).join('');
@@ -391,21 +401,51 @@ const hexToPx=h=>{const a=[];for(let i=0;i<400;i++)a.push(parseInt(h.substr(i*2,
 const pxToHex=a=>a.map(c=>c.toString(16).padStart(2,'0')).join('');
 function drawPx(cv,px){const g=cv.getContext('2d'),d=cv.width/20;g.clearRect(0,0,cv.width,cv.height);
  for(let i=0;i<400;i++){const c=px[i];g.fillStyle=pxCss(c);g.beginPath();g.arc((i%20+.5)*d,(Math.floor(i/20)+.5)*d,d*(c==254?.18:.4),0,7);g.fill()}}
+// Movement of a motif (numbers as in effects.h). The page only imitates it.
+const FXN=[['bez pohybu','no movement'],['doleva','left'],['doprava','right'],['nahoru','up'],['dolů','down'],['blikání','blinking'],['třpyt','twinkle'],['sněžení','snowfall'],['postupně','line by line']];
+const FXS=[['pomalu','slow'],['středně','medium'],['rychle','fast']];
+const fxOpt=(a,v)=>a.map((t,i)=>`<option value="${i}"${i==v?' selected':''}>${L(t[0],t[1])}</option>`).join('');
+const rnd=n=>Math.floor(Math.random()*n);
+function fxNew(px,fx,speed){return{px,fx,ms:(fx>5?[1500,800,300]:fx==5?[900,500,250]:[400,200,100])[speed],n:0,t:0,fl:Array.from({length:14},()=>[rnd(20),rnd(20)])}}
+function fxStep(o){const p=o.px,n=o.n++;
+ if(o.fx<5){const s=n%20,q=o.fx==1?[s,0]:o.fx==2?[20-s,0]:o.fx==3?[0,s]:[0,20-s];return p.map((_,i)=>p[((i/20|0)+q[1])%20*20+(i%20+q[0])%20])}
+ if(o.fx==5)return n%2?new Array(400).fill(254):p;
+ const lit=[];p.forEach((c,i)=>{if(c!=254)lit.push(i)});const f=p.slice();if(!lit.length&&o.fx!=7)return f;
+ if(o.fx==6){for(let k=Math.min(36,Math.max(3,lit.length/10|0));k--;){const i=lit[rnd(lit.length)];f[i]=p[i]==255?254:255}}
+ else if(o.fx==7){const over=400-lit.length<100;o.fl.forEach(k=>{if(++k[1]>19){k[1]=0;k[0]=rnd(20)}const i=k[1]*20+k[0];if(over||p[i]==254)f[i]=255})}
+ else{const a=lit[0]/20|0,b=lit[lit.length-1]/20|0,e=(a+n%(b-a+9)+1)*20;for(let i=e;i<400;i++)f[i]=254}
+ return f}
+const FXT={};let PVF=null;                       // running previews: tiles by motif id, status page
+function fxTile(m){delete FXT[m.id];const c=$(`.mt[data-id="${m.id}"] canvas`),px=TH[m.id];if(!c||!px)return;drawPx(c,px);if(m.fx)FXT[m.id]=fxNew(px,m.fx,m.speed)}
+setInterval(()=>{if(document.hidden)return;const t=Date.now();
+ if($('#s-motivy').classList.contains('on'))for(const id in FXT){const o=FXT[id];if(t-o.t<o.ms)continue;const c=$(`.mt[data-id="${id}"] canvas`);if(c){o.t=t;drawPx(c,fxStep(o))}}
+ if(PVF&&t-PVF.t>=PVF.ms){PVF.t=t;preview(pxToHex(fxStep(PVF)))}},100);
 async function thumb(id){if(!TH[id]){const m=await api('/api/motif?id='+id);TH[id]=hexToPx(m.px)}return TH[id]}
 function tile(m,user){const d=document.createElement('div');d.className='mt'+(MOT.chosen==m.id?' on':'');d.dataset.id=m.id;
  const nm=String(m.name).replace(/</g,'&lt;');
- d.innerHTML=`<canvas width="100" height="100"></canvas><div>${nm}</div><div class="mb"><button data-a="show">${L('Zobrazit','Show')}</button><button data-a="edit">${user?L('Upravit','Edit'):L('Upravit kopii','Edit a copy')}</button>${user?`<button data-a="del">${L('Smazat','Delete')}</button>`:''}</div>`;
- d.querySelector('[data-a=show]').onclick=async()=>{await post('/api/motif/show',{id:m.id});MOT.chosen=m.id;$$('.mt').forEach(t=>t.classList.toggle('on',t.dataset.id==m.id));status()};
+ d.innerHTML=`<canvas width="100" height="100"></canvas><label class="ms"><input type="checkbox"${m.on?' checked':''}> ${nm}</label><select data-a="fx" aria-label="${L('Pohyb','Movement')}">${fxOpt(FXN,m.fx)}</select><select data-a="sp" aria-label="${L('Rychlost','Speed')}"${m.fx?'':' hidden'}>${fxOpt(FXS,m.speed)}</select><div class="mb"><button data-a="show">${L('Zobrazit','Show')}</button><button data-a="edit">${user?L('Upravit','Edit'):L('Upravit kopii','Edit a copy')}</button>${user?`<button data-a="del">${L('Smazat','Delete')}</button>`:''}</div>`;
+ d.querySelector('.ms input').onchange=async e=>{const on=e.target.checked;try{const r=await motSel({id:m.id,on});m.on=on;motCyc(r.cycle)}catch(x){e.target.checked=!on;toast(L('Chyba: ','Error: ')+x.message)}};
+ const fs=d.querySelector('[data-a=fx]'),ss=d.querySelector('[data-a=sp]');
+ fs.onchange=ss.onchange=async()=>{const fx=+fs.value,speed=+ss.value;
+  try{await api('/api/motif/fx',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:m.id,fx,speed})});m.fx=fx;m.speed=speed;fxTile(m)}
+  catch(x){fs.value=m.fx;ss.value=m.speed;toast(L('Chyba: ','Error: ')+x.message)}
+  ss.hidden=!+fs.value};
+ d.querySelector('[data-a=show]').onclick=async()=>{await post('/api/motif/show',{id:m.id});motCyc(false);MOT.chosen=m.id;$$('.mt').forEach(t=>t.classList.toggle('on',t.dataset.id==m.id));status()};
  d.querySelector('[data-a=edit]').onclick=async()=>{const px=await thumb(m.id);ed.px=px.slice();ed.id=user?m.id:null;
   $('#ename').value=user?m.name:m.name+L(' (kopie)',' (copy)');edDraw();edInfo();$('#ecv').scrollIntoView({behavior:'smooth'})};
  if(user)d.querySelector('[data-a=del]').onclick=async()=>{if(!confirm(L('Smazat motiv ','Delete the motif ')+m.name+'?'))return;
-  await post('/api/motif/delete',{id:m.id});delete TH[m.id];if(ed.id==m.id){ed.id=null;edInfo()}motifsLoad()};
+  await post('/api/motif/delete',{id:m.id});delete TH[m.id];delete FXT[m.id];if(ed.id==m.id){ed.id=null;edInfo()}motifsLoad()};
  return d}
+// Selection for the playback; ticking a motif switches the playback on.
+const motSel=b=>api('/api/motif/select',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+function motCyc(on){cfg.motifCycle=on;$('[data-k=motifCycle]').checked=on;const a=MOT.builtin.concat(MOT.user),n=a.filter(m=>m.on).length;
+ $('#mselcnt').textContent=L('Vybráno','Selected')+` ${n} / ${a.length}`}
+async function motSelAll(all){try{const r=await motSel({all});MOT.builtin.concat(MOT.user).forEach(m=>m.on=all);$$('.ms input').forEach(c=>c.checked=all);motCyc(r.cycle)}catch(e){toast(L('Chyba: ','Error: ')+e.message)}}
 async function motifsLoad(){try{MOT=await api('/api/motifs')}catch(e){return}
  const lib=$('#mlib'),us=$('#muser');lib.innerHTML='';us.innerHTML='';
  MOT.builtin.forEach(m=>lib.appendChild(tile(m,false)));MOT.user.forEach(m=>us.appendChild(tile(m,true)));
- $('#mcnt').textContent=`${MOT.user.length}/${MOT.userMax}`;$('#mnone').hidden=MOT.user.length>0;
- for(const m of MOT.builtin.concat(MOT.user)){try{const px=await thumb(m.id);const c=$(`.mt[data-id="${m.id}"] canvas`);if(c)drawPx(c,px)}catch(e){}}}
+ motCyc(MOT.cycle);edInfo();$('#mcnt').textContent=`${MOT.user.length}/${MOT.userMax}`;$('#mnone').hidden=MOT.user.length>0;
+ for(const m of MOT.builtin.concat(MOT.user)){try{await thumb(m.id);fxTile(m)}catch(e){}}}
 // Editor: 20x20 colour bytes (0..180 hue/2, 254 off, 255 white)
 const ed={px:new Array(400).fill(254),id:null,col:255,tool:'pen',down:false,t:0};
 function edDraw(){drawPx($('#ecv'),ed.px);const g=$('#ecv').getContext('2d'),d=20;g.strokeStyle='rgba(255,255,255,.06)';
@@ -431,7 +471,7 @@ const cv=$('#ecv');
 cv.onpointerdown=e=>{ed.down=true;cv.setPointerCapture(e.pointerId);edApply(e)};
 cv.onpointermove=e=>{if(ed.down&&ed.tool=='pen')edApply(e)};
 cv.onpointerup=cv.onpointercancel=()=>ed.down=false;
-function edLive(){if(!$('#elive').checked)return;clearTimeout(ed.t);ed.t=setTimeout(()=>api('/api/motif/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({px:pxToHex(ed.px)})}).catch(()=>{}),800)}
+function edLive(){if(!$('#elive').checked)return;clearTimeout(ed.t);ed.t=setTimeout(()=>api('/api/motif/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({px:pxToHex(ed.px)})}).catch(()=>{}),400)}
 async function edPreview(){await post('/api/motif/preview',{px:pxToHex(ed.px)})}
 function edClear(){ed.px.fill(254);edDraw();edLive()}
 function edNew(){ed.px.fill(254);ed.id=null;$('#ename').value='';edDraw();edInfo()}
@@ -441,5 +481,5 @@ async function edSave(asNew){const name=$('#ename').value.trim();if(!name){toast
   ed.id=r.id;TH[r.id]=ed.px.slice();edInfo();toast(L('Uloženo','Saved'));motifsLoad()}
  catch(e){toast(String(e.message).includes('full')?L('Paměť je plná, nejdřív nějaký motiv smažte','Memory full, delete a motif first'):L('Chyba: ','Error: ')+e.message)}}
 edPal();edDraw();edInfo();
-tab(location.hash.slice(1)||'stav');load().then(status);setInterval(status,2000);
+tab(location.hash.slice(1)||'stav');load().then(()=>{if($('#s-motivy').classList.contains('on'))motifsLoad();status()});setInterval(status,2000);
 </script></body></html>)HTML";

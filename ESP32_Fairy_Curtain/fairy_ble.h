@@ -12,15 +12,21 @@
  *     the first curtain found is remembered in the settings
  *   - checks the MTU (a full picture needs >= 245 B packets) and the
  *     device info (400 LED, 20 x 20, DIY type 3) – a mismatch is reported
- *   - sends the picture with the exact packet order and timing of the
- *     official app: D0(03) D0(00) 6x DA D0(04) D0(01)
+ *   - sends the picture: D0(03) clear, D0(00) draw, DA pixels, D0(04) end,
+ *     D0(01) show. Three speeds (setting fairySpeed):
+ *       safe    – packets and pauses exactly like the official app (~3.2 s)
+ *       fast    – goes on as soon as the curtain answers (the app's pause is
+ *                 the time-out), lit points only
+ *       changes – also without clearing, only the points that differ; whole
+ *                 picture after a reconnect, power on, refresh or IR remote
+ *   - link lost right after a fast upload -> safe uploads from then on
  *   - status ping every FAIRY_PING_MS; no answer FAIRY_PING_FAILS_MAX times
  *     in a row, a failed write or a disconnect -> link closed, reconnect
  *     with back-off 2, 4, 8 … 60 s, then the last picture is sent again
  *   - a picture that failed half way is never "assumed" shown: it is sent
  *     completely again after the reconnect
  *
- * Protocol: github.com/nzrutman/hello_fairy_ble (PROTOCOL.md) – thanks!
+ * Protocol: github.com/nzrutman/hello_fairy_ble (PROTOCOL_CURTAIN.md) – thanks!
  */
 #pragma once
 
@@ -43,8 +49,20 @@ namespace FairyBle {
   /// Start the Bluetooth stack and the task. Call once in setup().
   void begin();
 
+  /// Movement the curtain does itself, as seen by the viewer. animated = the
+  /// picture is a step of an effect drawn by the ESP32 (more will follow).
+  struct Motion {
+    int8_t  dx = 0, dy = 0;       // scrolling: one of them -1 / 1
+    bool    blink = false;
+    uint8_t speed = 100;          // 0..100
+    bool    animated = false;
+  };
+
   /// New picture + brightness (1..100 %). Cheap: only copies when it changed.
-  void show(const Frame& f, uint8_t brightPercent);
+  void show(const Frame& f, uint8_t brightPercent, const Motion& motion);
+
+  /// Is the last picture given to show() on the curtain?
+  bool delivered();
 
   /// Curtain on / off (night "off", Off screen). Default on.
   void power(bool on);

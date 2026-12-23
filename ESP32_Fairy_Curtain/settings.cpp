@@ -6,6 +6,7 @@
 #include "config.h"
 #include "debug.h"
 #include "frame.h"
+#include "effects.h"
 
 #include <Arduino.h>
 #include <Preferences.h>
@@ -25,6 +26,9 @@ constexpr const char* KEY_PASS      = "pass";
 
 // Bump when Values changes so old blobs are not misread.
 constexpr uint16_t LAYOUT_VERSION = 1;
+constexpr uint16_t SETTINGS_EXT_MARK = 0xE713;
+constexpr uint16_t SETTINGS_EXT_MARK2 = 0xA71F;
+constexpr uint8_t  FX_DEFAULT = Effects::pack(FX_NONE, 1);
 
 Settings::Values  s_values;
 SemaphoreHandle_t s_mutex = nullptr;
@@ -126,6 +130,15 @@ Values defaults() {
   v.motifId     = 0;
   v.motifCycle  = false;
   v.motifCycleS = DEFAULT_MOTIF_CYCLE_S;
+
+  v.extMark         = SETTINGS_EXT_MARK;
+  v.fairySpeed      = DEFAULT_FAIRY_SPEED;
+  v.alertRain       = DEFAULT_ALERT_RAIN;
+  v.alertAllModes   = DEFAULT_ALERT_ALL_MODES;
+  v.motifSelUser    = 0xFFFF;                  // everything selected
+  v.motifSelBuiltin = 0xFFFFFFFFu;
+  v.extMark2        = SETTINGS_EXT_MARK2;
+  memset(v.motifFx, FX_DEFAULT, sizeof(v.motifFx));
   return v;
 }
 
@@ -147,6 +160,22 @@ void sanitize(Values& v) {
   if (v.brightNight < 1 || v.brightNight > 100) v.brightNight = d.brightNight;
   if (v.radarFrames < 1 || v.radarFrames > RADAR_FRAMES_MAX) v.radarFrames = d.radarFrames;
   if (v.motifCycleS < 10 || v.motifCycleS > 3600) v.motifCycleS = d.motifCycleS;
+  if (v.autoPlane > ALERT_ONCE) v.autoPlane = d.autoPlane;
+  if (v.extMark != SETTINGS_EXT_MARK) {        // settings of an older firmware
+    v.extMark         = d.extMark;
+    v.fairySpeed      = d.fairySpeed;
+    v.alertRain       = d.alertRain;
+    v.alertAllModes   = d.alertAllModes;
+    v.motifSelUser    = d.motifSelUser;
+    v.motifSelBuiltin = d.motifSelBuiltin;
+  }
+  if (v.extMark2 != SETTINGS_EXT_MARK2) {
+    v.extMark2 = d.extMark2;
+    memcpy(v.motifFx, d.motifFx, sizeof(v.motifFx));
+  }
+  for (uint8_t& fx : v.motifFx) if (!Effects::valid(fx)) fx = FX_DEFAULT;
+  if (v.fairySpeed > FAIRY_SPEED_DELTA) v.fairySpeed = d.fairySpeed;
+  if (v.alertRain > ALERT_ONCE)         v.alertRain  = d.alertRain;
 }
 
 }  // namespace
@@ -310,6 +339,8 @@ void toJson(const Values& v, JsonObject o) {
   o["autoPlane"]      = v.autoPlane;
   o["autoPlaneEvery"] = v.autoPlaneEveryS;
   o["autoPlaneShow"]  = v.autoPlaneShowS;
+  o["alertRain"]      = v.alertRain;
+  o["alertAll"]       = v.alertAllModes;
 
   o["brightDay"]   = v.brightDay;
   o["brightNight"] = v.brightNight;
@@ -325,10 +356,16 @@ void toJson(const Values& v, JsonObject o) {
   o["fairyFlipH"]   = v.fairyFlipH;
   o["fairyFlipV"]   = v.fairyFlipV;
   o["fairyRefresh"] = v.fairyRefreshMin;
+  o["fairySpeed"]   = v.fairySpeed;
 
   o["motifId"]     = v.motifId;
   o["motifCycle"]  = v.motifCycle;
   o["motifCycleS"] = v.motifCycleS;
+  o["motifSel"]     = v.motifSelBuiltin;        // bit masks
+  o["motifSelUser"] = v.motifSelUser;
+  char fx[sizeof(v.motifFx) * 2 + 1];           // two hex digits per motif: speed, effect
+  for (size_t i = 0; i < sizeof(v.motifFx); i++) snprintf(fx + i * 2, 3, "%02x", v.motifFx[i]);
+  o["motifFx"] = String(fx);
 }
 
 void fromJson(JsonObjectConst j, Values& v) {
@@ -387,9 +424,11 @@ void fromJson(JsonObjectConst j, Values& v) {
   }
   if (j["rotS"].is<int>())            v.rotateS         = clampT(j["rotS"].as<int>(), 10, 3600);
   if (j["rotRadarDry"].is<bool>())    v.rotateRadarDry  = j["rotRadarDry"];
-  if (j["autoPlane"].is<int>())       v.autoPlane       = clampT(j["autoPlane"].as<int>(), 0, 2);
+  if (j["autoPlane"].is<int>())       v.autoPlane       = clampT(j["autoPlane"].as<int>(), 0, ALERT_ONCE);
   if (j["autoPlaneEvery"].is<int>())  v.autoPlaneEveryS = clampT(j["autoPlaneEvery"].as<int>(), 10, 3600);
   if (j["autoPlaneShow"].is<int>())   v.autoPlaneShowS  = clampT(j["autoPlaneShow"].as<int>(), 10, 600);
+  if (j["alertRain"].is<int>())       v.alertRain       = clampT(j["alertRain"].as<int>(), 0, ALERT_ONCE);
+  if (j["alertAll"].is<bool>())       v.alertAllModes   = j["alertAll"];
 
   if (j["brightDay"].is<int>())   v.brightDay   = clampT(j["brightDay"].as<int>(), 1, 100);
   if (j["brightNight"].is<int>()) v.brightNight = clampT(j["brightNight"].as<int>(), 1, 100);
@@ -408,10 +447,21 @@ void fromJson(JsonObjectConst j, Values& v) {
   if (j["fairyFlipH"].is<bool>())  v.fairyFlipH = j["fairyFlipH"];
   if (j["fairyFlipV"].is<bool>())  v.fairyFlipV = j["fairyFlipV"];
   if (j["fairyRefresh"].is<int>()) v.fairyRefreshMin = clampT(j["fairyRefresh"].as<int>(), 0, 1440);
+  if (j["fairySpeed"].is<int>())   v.fairySpeed = clampT(j["fairySpeed"].as<int>(), 0, FAIRY_SPEED_DELTA);
 
   if (j["motifId"].is<int>())     v.motifId     = clampT(j["motifId"].as<int>(), 0, 999);
   if (j["motifCycle"].is<bool>()) v.motifCycle  = j["motifCycle"];
   if (j["motifCycleS"].is<int>()) v.motifCycleS = clampT(j["motifCycleS"].as<int>(), 10, 3600);
+  if (j["motifSel"].is<uint32_t>())     v.motifSelBuiltin = j["motifSel"];
+  if (j["motifSelUser"].is<uint16_t>()) v.motifSelUser    = j["motifSelUser"];
+  if (j["motifFx"].is<const char*>()) {
+    const char* t = j["motifFx"];
+    for (size_t i = 0; i < sizeof(v.motifFx) && t[0] && t[1]; i++, t += 2) {
+      const char hex[3] = { t[0], t[1], '\0' };
+      const uint8_t fx = strtoul(hex, nullptr, 16);
+      if (Effects::valid(fx)) v.motifFx[i] = fx;
+    }
+  }
 }
 
 }  // namespace Settings
