@@ -9,7 +9,7 @@ stejně jako aplikace Hello Fairy a posílá mu celé obrázky 20 × 20.
 Data (adsb.fi, ČHMÚ, RainViewer, Open-Meteo), nastavení WiFi a webové rozhraní jsou převzaté
 z projektu [LED_Matrix_Panel](https://github.com/petus/LED_Matrix_Panel).
 
-![Náhled obrazovek](https://github.com/petus/ESP32_Fairy_Curtain/blob/main/docs/preview.png)
+![Náhled obrazovek](ESP32_Fairy_Curtain/docs/preview.png)
 
 ## Co zobrazuje
 
@@ -22,7 +22,7 @@ z projektu [LED_Matrix_Panel](https://github.com/petus/LED_Matrix_Panel).
 | Motiv | vánoční motiv z knihovny (stromeček, hvězda, kometa, vločka, sněhulák, zvonek, adventní věnec, dárek, cukrová hůlka, baňka, perníček, cesmína, Santova čepice, kapr, PF s rokem) nebo vlastní z editoru; jeden zvolený, nebo zaškrtnuté motivy dokola |
 | Nastavení | modrá WiFi + „AP“ (nastavovací síť), žlutá (připojuji), zelená + „OK“ (připojeno) |
 
-![Vánoční knihovna](https://github.com/petus/ESP32_Fairy_Curtain/blob/main/docs/motifs.png)
+![Vánoční knihovna](ESP32_Fairy_Curtain/docs/motifs.png)
 
 **Editor motivů** (záložka Motivy): kreslení prstem nebo myší do mřížky 20 × 20, 9 barev + zhasnuto + vlastní odstín,
 výplň plochy, kapátko, „Ukázat na závěsu“ (60 s) i živý náhled. Uložit jde až 16 vlastních motivů (flash, NVS),
@@ -30,6 +30,9 @@ upravit je nebo smazat. Vánoční motiv se dá vzít jako předloha („Upravit
 
 **Pohyb motivů** (záložka Motivy): každému motivu, i vlastnímu, jde vybrat pohyb (posun čtyřmi směry, blikání, třpyt,
 sněžení, postupné kreslení) a rychlost. Posun a blikání dělá závěs sám, ostatní posílá ESP32 krok za krokem.
+
+**Běžící text** (záložka Motivy): text do 60 znaků i s háčky a čárkami se uloží jako vlastní motiv a střídá se s ostatními.
+Vždy doběhne do konce. Posouvá ho ESP32 krok za krokem přes Bluetooth, proto běží pomalu.
 
 **Upozornění** (záložka Displej): letadlo v okruhu nebo srážky přeruší to, co zrovna svítí, a závěs se pak vrátí zpátky.
 Každé jde nastavit zvlášť: po celou dobu, opakovaně, jednou, nebo nikdy. Na deskách bez PSRAM se místo radaru
@@ -140,6 +143,7 @@ Webové API (obrázek = 800 hex znaků, 400 bajtů barev řádek po řádku):
 | POST | `/api/motif/show` | `{id}`, přepne na obrazovku Motiv |
 | POST | `/api/motif/select` | `{id, on}` nebo `{all}`, výběr motivů k promítání |
 | POST | `/api/motif/fx` | `{id, fx, speed}`, pohyb motivu: `fx` 0 bez pohybu, 1 doleva, 2 doprava, 3 nahoru, 4 dolů, 5 blikání, 6 třpyt, 7 sněžení, 8 postupně; `speed` 0 až 2 |
+| POST | `/api/motif/text` | `{id?, text, color, speed}`, běžící text (nejvýš 60 znaků), uloží se jako vlastní motiv |
 | POST | `/api/motif/preview` | `{px}`, obrázek na 60 s (náhled z editoru) |
 
 Id 0 až 14 jsou vánoční motivy (14 = PF s rokem), id 100 až 115 vlastní.
@@ -173,7 +177,8 @@ fairy_ble.h/.cpp    Bluetooth spojení se závěsem (vlastní úloha, reconnect,
 frame.h/.cpp        obrázek 20×20, barvy, písma 3×5 a 3×7, otočení/zrcadlení
 screens.h/.cpp      hodiny, letadlo, počasí, radar, obrázky nastavení a test
 effects.h/.cpp      pohyb motivů (třpyt, sněžení, postupné kreslení)
-motifs.h/.cpp       vánoční knihovna (pixel art) a vlastní motivy v NVS
+text_strip.h/.cpp   písmo pro běžící text (i s diakritikou)
+motifs.h/.cpp       vánoční knihovna (pixel art), vlastní motivy a texty v NVS
 station.h/.cpp      která obrazovka, noční režim, jas, napájení závěsu
 settings, wifi_setup, web, web_page, fetcher, net, time_sync, sun, adsb,
 forecast, chmu, rainviewer, png_stream, radar_*  převzato z LED_Matrix_Panel

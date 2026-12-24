@@ -31,6 +31,9 @@ flood fill, colour picker, "Show on the curtain" (60 s) and live preview. Up to 
 **Motif movement** (Motifs tab): every motif, including your own, can have a movement (scrolling in four directions, blinking,
 twinkle, snowfall, drawing line by line) and a speed. Scrolling and blinking are done by the curtain itself, the rest is sent step by step by the ESP32.
 
+**Running text** (Motifs tab): a text of up to 60 characters, accents included, is saved as a custom motif and rotates with the others.
+It always runs to its end. The ESP32 moves it step by step over Bluetooth, so it runs slowly.
+
 **Alerts** (Display tab): an aircraft in range or rain interrupts whatever is shown, then the curtain goes back.
 Each can be set separately: as long as it lasts, repeatedly, once or never. Boards without PSRAM show the weather
 instead of the radar when it rains or snows.
@@ -140,6 +143,7 @@ Web API (picture = 800 hex characters, 400 colour bytes row by row):
 | POST | `/api/motif/show` | `{id}`, switches to the Motif screen |
 | POST | `/api/motif/select` | `{id, on}` or `{all}`, motifs selected for playback |
 | POST | `/api/motif/fx` | `{id, fx, speed}`, movement of a motif: `fx` 0 none, 1 left, 2 right, 3 up, 4 down, 5 blinking, 6 twinkle, 7 snowfall, 8 line by line; `speed` 0 to 2 |
+| POST | `/api/motif/text` | `{id?, text, color, speed}`, running text (60 characters at most), saved as a custom motif |
 | POST | `/api/motif/preview` | `{px}`, shows the picture for 60 s (editor preview) |
 
 Ids 0 to 14 are Christmas motifs (14 = PF with year), ids 100 to 115 are custom.
@@ -173,7 +177,8 @@ fairy_ble.h/.cpp    Bluetooth connection to the curtain (own task, reconnect, ke
 frame.h/.cpp        20×20 picture, colours, 3×5 and 3×7 fonts, rotation/mirroring
 screens.h/.cpp      clock, aircraft, weather, radar, setup and test pictures
 effects.h/.cpp      motif movement (twinkle, snowfall, line by line)
-motifs.h/.cpp       Christmas library (pixel art) and custom motifs in NVS
+text_strip.h/.cpp   font of the running text (with accents)
+motifs.h/.cpp       Christmas library (pixel art), custom motifs and texts in NVS
 station.h/.cpp      which screen, night mode, brightness, curtain power
 settings, wifi_setup, web, web_page, fetcher, net, time_sync, sun, adsb,
 forecast, chmu, rainviewer, png_stream, radar_*  taken from LED_Matrix_Panel
