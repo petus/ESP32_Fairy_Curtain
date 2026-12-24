@@ -12,6 +12,7 @@
  */
 #include "motifs.h"
 #include "effects.h"
+#include "text_strip.h"
 #include "config.h"
 #include "debug.h"
 
@@ -354,8 +355,17 @@ struct Stored {
   uint8_t px[CURTAIN_PIXELS];
 };
 
+// A running text uses the same slots; told apart by the size of the blob
+struct StoredText {
+  uint8_t ver;
+  uint8_t color;
+  char    text[Motifs::TEXT_BYTES];
+};
+static_assert(sizeof(StoredText) != sizeof(Stored), "the size tells a text from a picture");
+
 char     s_names[Motifs::USER_MAX][Motifs::MOTIF_NAME_LEN];
 uint16_t s_used    = 0;           // bit per slot
+uint16_t s_text    = 0;           // bit per slot: running text
 uint32_t s_version = 1;
 
 void key(uint8_t slot, char* out) { snprintf(out, 6, "m%u", slot); }
@@ -401,17 +411,49 @@ int slotOf(uint16_t id) {
   return id - Motifs::USER_BASE;
 }
 
-bool readSlot(uint8_t slot, Stored& s) {
+template <typename T>
+bool readSlot(uint8_t slot, T& s) {
   char k[6];
   key(slot, k);
   Preferences p;
   p.begin(NVS_NS, true);
-  const bool ok = p.getBytesLength(k) == sizeof(Stored) &&
-                  p.getBytes(k, &s, sizeof(Stored)) == sizeof(Stored) &&
+  const bool ok = p.getBytesLength(k) == sizeof(T) &&
+                  p.getBytes(k, &s, sizeof(T)) == sizeof(T) &&
                   s.ver == STORED_VER;
   p.end();
-  if (ok) s.name[Motifs::MOTIF_NAME_LEN - 1] = '\0';
   return ok;
+}
+
+template <typename T>
+bool writeSlot(uint8_t slot, const T& s) {
+  char k[6];
+  key(slot, k);
+  Preferences p;
+  p.begin(NVS_NS, false);
+  const bool ok = p.putBytes(k, &s, sizeof(T)) == sizeof(T);
+  p.end();
+  if (!ok) DEBUG_LOG("MOTIF", "Save to slot %u failed (flash full?)", slot);
+  return ok;
+}
+
+// Slot to save into: the one of an own motif, or a free one for id = -1.
+// Returns -1 = full, -2 = not an own motif.
+int slotForSave(int id) {
+  if (id >= 0) { const int slot = slotOf(id); return slot < 0 ? -2 : slot; }
+  for (uint8_t i = 0; i < Motifs::USER_MAX; i++) if (!(s_used & (1u << i))) return i;
+  return -1;
+}
+
+// Copy that never ends in the middle of a UTF-8 character
+void copyUtf8(char* out, size_t cap, const char* in) {
+  snprintf(out, cap, "%s", in);
+  size_t n = strlen(out);
+  while (n && (out[n - 1] & 0xC0) == 0x80) n--;
+  if (n && (out[n - 1] & 0x80)) {
+    const uint8_t lead = out[n - 1];
+    const size_t need = (lead & 0xE0) == 0xC0 ? 2 : (lead & 0xF0) == 0xE0 ? 3 : 4;
+    if (strlen(out) - (n - 1) < need) out[n - 1] = '\0';
+  }
 }
 
 }  // namespace
@@ -419,12 +461,19 @@ bool readSlot(uint8_t slot, Stored& s) {
 namespace Motifs {
 
 void begin() {
-  s_used = 0;
+  s_used = s_text = 0;
   static Stored s;                  // 425 B, keep it off the stack
+  static StoredText t;
   for (uint8_t i = 0; i < USER_MAX; i++) {
     if (readSlot(i, s)) {
       s_used |= (1u << i);
       memcpy(s_names[i], s.name, MOTIF_NAME_LEN);
+      s_names[i][MOTIF_NAME_LEN - 1] = '\0';
+    } else if (readSlot(i, t)) {
+      s_used |= (1u << i);
+      s_text |= (1u << i);
+      t.text[TEXT_BYTES - 1] = '\0';
+      copyUtf8(s_names[i], MOTIF_NAME_LEN, t.text);
     }
   }
   DEBUG_LOG("MOTIF", "%u built-in, %u own motifs", BUILTIN_ALL, userCount());
@@ -455,6 +504,18 @@ bool render(uint16_t id, Frame& f, const struct tm* local) {
     return true;
   }
   if (id == PF_ID) { drawPf(f, local); return true; }
+  if (isText(id)) {
+    char    txt[TEXT_BYTES];
+    uint8_t color;
+    static uint16_t cols[TextStrip::COLS_MAX];
+    f.clear();
+    if (!text(id, txt, sizeof(txt), &color)) return false;
+    const uint16_t w = TextStrip::build(txt, cols);
+    for (int x = 0; x < CURTAIN_W && x < w; x++)
+      for (int y = 0; y < TextStrip::ROWS; y++)
+        if (cols[x] >> y & 1) f.set(x, (CURTAIN_H - TextStrip::ROWS) / 2 + y, color);
+    return true;
+  }
   const int slot = slotOf(id);
   static Stored s;
   if (slot < 0 || !(s_used & (1u << slot)) || !readSlot(slot, s)) { f.clear(); return false; }
@@ -473,41 +534,51 @@ bool name(uint16_t id, uint8_t lang, char* out, size_t cap) {
 }
 
 int save(int id, const char* nm, const Frame& f) {
-  int slot = id >= 0 ? slotOf(id) : -1;
-  if (id >= 0 && slot < 0) return -2;               // built-in cannot be overwritten
-  if (slot < 0) {
-    for (uint8_t i = 0; i < USER_MAX; i++) if (!(s_used & (1u << i))) { slot = i; break; }
-    if (slot < 0) return -1;                          // full
-  }
+  const int slot = slotForSave(id);
+  if (slot < 0) return slot;
   static Stored s;
   memset(&s, 0, sizeof(s));
   s.ver = STORED_VER;
-  snprintf(s.name, sizeof(s.name), "%s", (nm && nm[0]) ? nm : "Motiv");
-  // Do not cut a UTF-8 character in half at the end of the name
-  size_t n = strlen(s.name);
-  while (n && (s.name[n - 1] & 0xC0) == 0x80) n--;
-  if (n && (s.name[n - 1] & 0x80)) {
-    const uint8_t lead = s.name[n - 1];
-    const size_t need = (lead & 0xE0) == 0xC0 ? 2 : (lead & 0xF0) == 0xE0 ? 3 : 4;
-    if (strlen(s.name) - (n - 1) < need) s.name[n - 1] = '\0';
-  }
+  copyUtf8(s.name, sizeof(s.name), (nm && nm[0]) ? nm : "Motiv");
   for (int i = 0; i < CURTAIN_PIXELS; i++) s.px[i] = Draw::validColor(f.px[i]) ? f.px[i] : PX_OFF;
-
-  char k[6];
-  key(slot, k);
-  Preferences p;
-  p.begin(NVS_NS, false);
-  const size_t written = p.putBytes(k, &s, sizeof(s));
-  p.end();
-  if (written != sizeof(s)) {
-    DEBUG_LOG("MOTIF", "Save to slot %d failed (flash full?)", slot);
-    return -2;
-  }
+  if (!writeSlot(slot, s)) return -2;
   s_used |= (1u << slot);
+  s_text &= ~(1u << slot);
   memcpy(s_names[slot], s.name, MOTIF_NAME_LEN);
   s_version++;
   DEBUG_LOG("MOTIF", "Saved \"%s\" as %u", s.name, USER_BASE + slot);
   return USER_BASE + slot;
+}
+
+int saveText(int id, const char* txt, uint8_t color) {
+  const int slot = slotForSave(id);
+  if (slot < 0) return slot;
+  static StoredText s;
+  memset(&s, 0, sizeof(s));
+  s.ver   = STORED_VER;
+  s.color = Draw::validColor(color) && color != PX_OFF ? color : PX_WHITE;
+  copyUtf8(s.text, sizeof(s.text), txt);
+  if (!writeSlot(slot, s)) return -2;
+  s_used |= (1u << slot);
+  s_text |= (1u << slot);
+  copyUtf8(s_names[slot], MOTIF_NAME_LEN, s.text);
+  s_version++;
+  DEBUG_LOG("MOTIF", "Saved text \"%s\" as %u", s.text, USER_BASE + slot);
+  return USER_BASE + slot;
+}
+
+bool isText(uint16_t id) {
+  const int slot = slotOf(id);
+  return slot >= 0 && (s_used & s_text & (1u << slot));
+}
+
+bool text(uint16_t id, char* out, size_t cap, uint8_t* color) {
+  static StoredText s;
+  if (!isText(id) || !readSlot(slotOf(id), s)) return false;
+  s.text[TEXT_BYTES - 1] = '\0';
+  snprintf(out, cap, "%s", s.text);
+  *color = s.color;
+  return true;
 }
 
 bool remove(uint16_t id) {
@@ -520,6 +591,7 @@ bool remove(uint16_t id) {
   p.remove(k);
   p.end();
   s_used &= ~(1u << slot);
+  s_text &= ~(1u << slot);
   s_version++;
   DEBUG_LOG("MOTIF", "Deleted %u", id);
   return true;
@@ -582,6 +654,7 @@ void listJson(JsonObject o, uint8_t lang, const Selection& sel, const uint8_t* f
     m["name"] = (const char*)s_names[i];
     m["on"]   = selected(USER_BASE + i, sel);
     effect(m, USER_BASE + i);
+    if (isText(USER_BASE + i)) m["text"] = true;
   }
   o["userMax"] = USER_MAX;
 }

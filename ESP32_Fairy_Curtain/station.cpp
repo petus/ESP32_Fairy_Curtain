@@ -223,7 +223,9 @@ bool rotationHas(uint8_t i, const SkyData::State& s, const Settings::Values& cfg
 
 Screen rotateScreen(const SkyData::State& s, const Settings::Values& cfg, uint32_t now) {
   if (s_night && cfg.nightClockOnly) return Screen::Clock;
-  const bool due = now - s_rotSince >= cfg.rotateS * 1000UL;
+  // A running text always gets to its end
+  const bool text = s_screen == Screen::Motif && Motifs::isText(s_motif) && !Effects::textDone();
+  const bool due  = !text && now - s_rotSince >= cfg.rotateS * 1000UL;
   if (due || !rotationHas(s_rotIdx, s, cfg, now)) {
     // Next screen that has something to show (current one last)
     for (uint8_t k = 1; k <= ROT_N; k++) {
@@ -322,6 +324,12 @@ void setFrame(const Frame& f) {
   xSemaphoreGive(s_frameMx);
 }
 
+// Points a running text moves by in one step
+uint8_t textCols(const Settings::Values& cfg) {
+  if (cfg.fairySpeed == FAIRY_SPEED_SAFE) return TEXT_COLS_SAFE;
+  return Effects::speed(s_fx) == 2 ? TEXT_COLS_FAST : 1;
+}
+
 FairyBle::Motion motionOf(uint8_t fx) {
   static const uint8_t SPEED[Effects::SPEEDS] =
     { FAIRY_MOVE_SPEED_SLOW, FAIRY_MOVE_SPEED_NORMAL, FAIRY_MOVE_SPEED_FAST };
@@ -377,11 +385,14 @@ void update() {
   }
 
   // Motif: the chosen one, or the selected ones in turn – the next one every
-  // motifCycleS seconds and whenever the motif screen comes back.
+  // motifCycleS seconds and whenever the motif screen comes back. A running
+  // text stays exactly for one pass.
   if (cfg.motifCycle) {
     const Motifs::Selection sel = { cfg.motifSelBuiltin, cfg.motifSelUser };
+    const bool over = Motifs::isText(s_motif) ? Effects::textDone()
+                                              : now - s_motifSince >= cfg.motifCycleS * 1000UL;
     if (!Motifs::exists(s_motif) || !Motifs::selected(s_motif, sel) || toMotif ||
-        (s_screen == Screen::Motif && now - s_motifSince >= cfg.motifCycleS * 1000UL)) {
+        (s_screen == Screen::Motif && over)) {
       s_motif = Motifs::next(s_motif, sel, cfg.motifId);
       s_motifSince = now;
     }
@@ -390,6 +401,7 @@ void update() {
   }
   if (!Motifs::exists(s_motif)) s_motif = 0;
   s_fx = s_screen == Screen::Motif ? cfg.motifFx[Motifs::fxIndex(s_motif)] : 0;
+  if (s_screen == Screen::Motif && Motifs::isText(s_motif)) s_fx = Effects::pack(FX_TEXT, Effects::speed(s_fx));
   const FairyBle::Motion motion = motionOf(s_fx);
 
   // What would this picture show? (settings are part of it: colours, mounting)
@@ -407,6 +419,7 @@ void update() {
     case Screen::Motif:
       key = mix(key, s_motif);
       key = mix(key, Effects::drawn(s_fx) ? Effects::kind(s_fx) : 0);   // native: same picture
+      if (Effects::kind(s_fx) == FX_TEXT) key = mix(key, textCols(cfg));
       key = mix(key, Motifs::version());
       key = mix(key, timeOk ? (uint32_t)(local.tm_year * 12 + local.tm_mon) : 0);   // "PF <year>"
       break;
@@ -440,8 +453,9 @@ void update() {
     SkyData::unlock();
     // Next step of a drawn effect – only when the curtain has the previous one
     const uint32_t since = now - s_fxStepMs;
+    const bool     alone = Effects::kind(s_fx) == FX_TEXT && !FairyBle::connected();
     if (Effects::drawn(s_fx) && since >= Effects::stepMs(s_fx) &&
-        (FairyBle::delivered() || since >= FX_STEP_OFFLINE_MS)) {
+        (FairyBle::delivered() || alone || since >= FX_STEP_OFFLINE_MS)) {
       Frame f;
       Effects::step(f);
       s_fxStepMs = now;
@@ -464,7 +478,10 @@ void update() {
     case Screen::Motif:
       Motifs::render(s_motif, f, timeOk ? &local : nullptr);
       if (Effects::drawn(s_fx)) {
-        Effects::start(f, s_fx, esp_random());
+        char    text[Motifs::TEXT_BYTES];
+        uint8_t color;
+        if (Motifs::text(s_motif, text, sizeof(text), &color)) Effects::startText(text, color, textCols(cfg));
+        else                                                   Effects::start(f, s_fx, esp_random());
         Effects::step(f);
         s_fxStepMs = now;
       }

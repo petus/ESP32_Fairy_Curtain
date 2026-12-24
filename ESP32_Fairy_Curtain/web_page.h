@@ -104,7 +104,17 @@ footer{max-width:760px;margin:0 auto;padding:8px 16px 28px;text-align:center;col
   <p class="mut" id="mselcnt"></p>
  </div>
  <div class="card"><h2>Vánoční knihovna</h2><div class="mgrid" id="mlib"></div></div>
- <div class="card"><h2>Moje motivy <span class="mut" id="mcnt"></span></h2><div class="mgrid" id="muser"></div><p class="mut" id="mnone">Zatím žádné. Nakreslete si vlastní v editoru níže.</p></div>
+ <div class="card"><h2>Moje motivy <span class="mut" id="mcnt"></span></h2><div class="mgrid" id="muser"></div><p class="mut" id="mnone">Zatím žádné. Napište text nebo nakreslete obrázek níže.</p></div>
+ <div class="card" id="txcard"><h2>Běžící text</h2>
+  <p class="mut">Napište text a uložte ho. Objeví se v Mých motivech a dá se střídat s ostatními, vždy doběhne do konce. Písmena jsou velká, háčky a čárky fungují.</p>
+  <div class="row"><label>Text<small>nejvýš 60 znaků</small></label><input type="text" id="tx" maxlength="60" placeholder="Veselé Vánoce"></div>
+  <div class="row"><label>Barva textu</label><select id="txc"></select></div>
+  <div class="row"><label>Rychlost</label><select id="txs"></select></div>
+  <canvas id="txcv" width="200" height="200" style="display:block;margin:10px auto;border-radius:10px;background:#0b0c0e"></canvas>
+  <p class="mut" id="txinfo"></p>
+  <div class="btns"><button class="btn" onclick="txSave(false)">Uložit</button><button class="btn sec" onclick="txSave(true)">Uložit jako nový</button><button class="btn sec" onclick="txNew()">Nový</button></div>
+  <p class="mut">Text běží přes Bluetooth, proto je pomalý. Potřebuje překreslování „nejrychlejší“ (záložka Závěs).</p>
+ </div>
  <div class="card"><h2>Editor</h2>
   <div class="row"><label>Název</label><input type="text" id="ename" maxlength="23" placeholder="Můj motiv"></div>
   <p class="mut" id="einfo"></p>
@@ -243,7 +253,7 @@ footer{max-width:760px;margin:0 auto;padding:8px 16px 28px;text-align:center;col
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 // English texts, keyed by the Czech text of the page
-const EN={'Pod každým motivem jde vybrat pohyb a rychlost. Posun a blikání dělá závěs sám. Třpyt, sněžení a postupné kreslení posílá ESP32 krok za krokem, nejplynulejší jsou s překreslováním „nejrychlejší“ (záložka Závěs). Náhled je jen orientační.':'Choose a movement and its speed under each motif. Scrolling and blinking are done by the curtain itself. Twinkle, snowfall and drawing line by line are sent step by step by the ESP32 and run best with redrawing set to "fastest" (Curtain tab). The preview is only approximate.','Překreslování':'Redrawing','nejrychlejší posílá jen změny; když se objeví chybné body, zvolte pomalejší':'the fastest sends only changes; if wrong points appear, choose a slower one','nejrychlejší':'fastest','rychlé':'fast','pomalé, jistota':'slow, safest','U každého motivu zaškrtněte, jestli se má promítat. Vybrané motivy se střídají dokola v režimu Motiv (záložka Stav) a při střídání obrazovek (záložka Displej).':'Tick the motifs you want to show. The selected ones take turns in the Motif mode (Status tab) and in the screen rotation (Display tab).','Střídat vybrané motivy':'Go through the selected motifs','jinak svítí jen jeden, zvolený tlačítkem Zobrazit':'otherwise only the one chosen with the Show button','Vybrat vše':'Select all','Zrušit výběr':'Select none','po celou dobu':'as long as it lasts','opakovaně':'repeatedly','jednou':'once','Upozornění':'Alerts','Upozornění přeruší to, co zrovna svítí, a pak se závěs vrátí zpátky.':'An alert interrupts whatever is on the curtain, then the curtain goes back.','Srážky':'Rain and snow','radar, když prší v okruhu; bez radaru počasí, když prší nebo sněží':'the radar when it rains nearby; without the radar the weather when it rains or snows','Zobrazit na':'Show for','sekundy; pro opakovaně a jednou':'seconds; for repeatedly and once','Opakovat po':'Repeat after','I mimo automatický režim':'Also outside the automatic mode','přeruší také střídání, motivy, hodiny a předpověď':'also interrupts the rotation, motifs, clock and forecast',
+const EN={'Napište text a uložte ho. Objeví se v Mých motivech a dá se střídat s ostatními, vždy doběhne do konce. Písmena jsou velká, háčky a čárky fungují.':'Write a text and save it. It appears in My motifs and can rotate with the others, it always runs to its end. Letters are capitals, accents work.','Text běží přes Bluetooth, proto je pomalý. Potřebuje překreslování „nejrychlejší“ (záložka Závěs).':'The text runs over Bluetooth, so it is slow. It needs redrawing set to "fastest" (Curtain tab).','Běžící text':'Running text','nejvýš 60 znaků':'60 characters at most','Barva textu':'Text colour','Rychlost':'Speed','Pod každým motivem jde vybrat pohyb a rychlost. Posun a blikání dělá závěs sám. Třpyt, sněžení a postupné kreslení posílá ESP32 krok za krokem, nejplynulejší jsou s překreslováním „nejrychlejší“ (záložka Závěs). Náhled je jen orientační.':'Choose a movement and its speed under each motif. Scrolling and blinking are done by the curtain itself. Twinkle, snowfall and drawing line by line are sent step by step by the ESP32 and run best with redrawing set to "fastest" (Curtain tab). The preview is only approximate.','Překreslování':'Redrawing','nejrychlejší posílá jen změny; když se objeví chybné body, zvolte pomalejší':'the fastest sends only changes; if wrong points appear, choose a slower one','nejrychlejší':'fastest','rychlé':'fast','pomalé, jistota':'slow, safest','U každého motivu zaškrtněte, jestli se má promítat. Vybrané motivy se střídají dokola v režimu Motiv (záložka Stav) a při střídání obrazovek (záložka Displej).':'Tick the motifs you want to show. The selected ones take turns in the Motif mode (Status tab) and in the screen rotation (Display tab).','Střídat vybrané motivy':'Go through the selected motifs','jinak svítí jen jeden, zvolený tlačítkem Zobrazit':'otherwise only the one chosen with the Show button','Vybrat vše':'Select all','Zrušit výběr':'Select none','po celou dobu':'as long as it lasts','opakovaně':'repeatedly','jednou':'once','Upozornění':'Alerts','Upozornění přeruší to, co zrovna svítí, a pak se závěs vrátí zpátky.':'An alert interrupts whatever is on the curtain, then the curtain goes back.','Srážky':'Rain and snow','radar, když prší v okruhu; bez radaru počasí, když prší nebo sněží':'the radar when it rains nearby; without the radar the weather when it rains or snows','Zobrazit na':'Show for','sekundy; pro opakovaně a jednou':'seconds; for repeatedly and once','Opakovat po':'Repeat after','I mimo automatický režim':'Also outside the automatic mode','přeruší také střídání, motivy, hodiny a předpověď':'also interrupts the rotation, motifs, clock and forecast',
 'Tato deska nemá přídavnou paměť (PSRAM), na radar jí nestačí paměť. Radar funguje s deskou ESP32-S3 s PSRAM, například Seeed XIAO ESP32-S3.':'This board has no extra memory (PSRAM), it does not have enough memory for the radar. The radar works with an ESP32-S3 board with PSRAM, for example Seeed XIAO ESP32-S3.','načítám…':'loading…','Právě teď':'Right now','Obrazovka':'Screen','Automaticky':'Automatic','Střídání':'Rotation','Hodiny':'Clock','Letadlo':'Aircraft','Předpověď':'Forecast',
 'Automaticky: hodiny a občas předpověď. Střídání: vybrané obrazovky dokola. Motiv: motivy vybrané v záložce Motivy. Letadlo a srážky je mohou přerušit jako upozornění. Volba se pamatuje i po restartu, nastavení je v záložce Displej.':'Automatic: the clock and now and then the forecast. Rotation: the chosen screens in turn. Motif: the motifs selected on the Motifs tab. Aircraft and rain can interrupt them as alerts. The choice is kept over a restart, settings are on the Display tab.',
 'Připojení':'Connection','Připojit k síti':'Connect to a network','Název sítě (SSID)':'Network name (SSID)','Heslo':'Password','Připojit':'Connect','Nalezené sítě':'Networks found','Zapomenout síť':'Forget the network',
@@ -285,7 +295,7 @@ const EN={'Pod každým motivem jde vybrat pohyb a rychlost. Posun a blikání d
 'Závěs neumí jas jednotlivých bodů, jen barvu – proto žádné vteřiny ani stíny.':'The curtain has no per-point brightness, only colour – so no seconds and no shading.',
 'sekundy na obrazovku, aspoň 10':'seconds per screen, at least 10',
 'bílá':'white','červená':'red','oranžová':'orange','žlutá':'yellow','zelená':'green','tyrkysová':'cyan','modrá':'blue','fialová':'violet','růžová':'pink','Londýn':'London','Východní Evropa':'Eastern Europe','vlastní…':'custom…',
-'Motivy':'Motifs','Motiv':'Motif','Vánoční knihovna':'Christmas library','Moje motivy':'My motifs','Zatím žádné. Nakreslete si vlastní v editoru níže.':'None yet. Draw your own in the editor below.',
+'Motivy':'Motifs','Motiv':'Motif','Vánoční knihovna':'Christmas library','Moje motivy':'My motifs','Zatím žádné. Napište text nebo nakreslete obrázek níže.':'None yet. Write a text or draw a picture below.',
 'Přehrávání':'Playback',
 'Jeden motiv':'One motif','sekundy, aspoň 10':'seconds, at least 10',
 'Editor':'Editor','Název':'Name','Můj motiv':'My motif','Vlastní barva':'Custom colour','odstín, závěs neumí jas jednotlivých bodů':'hue, the curtain has no per-point brightness',
@@ -415,26 +425,33 @@ function fxStep(o){const p=o.px,n=o.n++;
  else if(o.fx==7){const over=400-lit.length<100;o.fl.forEach(k=>{if(++k[1]>19){k[1]=0;k[0]=rnd(20)}const i=k[1]*20+k[0];if(over||p[i]==254)f[i]=255})}
  else{const a=lit[0]/20|0,b=lit[lit.length-1]/20|0,e=(a+n%(b-a+9)+1)*20;for(let i=e;i<400;i++)f[i]=254}
  return f}
+// Running text: columns come from the ESP32, three hex digits each (bit 0 = top row of ten)
+const TXC={};                                    // by motif id: {text,color,cols}
+const txCols=h=>{const a=[];for(let i=0;i<h.length;i+=3)a.push(parseInt(h.substr(i,3),16));return a};
+const txRun=(cols,color,speed)=>({cols,color,inc:speed==2?2:1,ms:speed?600:800,off:0,t:0});
+function txStep(o){o.off+=o.inc;if(o.off>o.cols.length+20)o.off=o.inc;const p=new Array(400).fill(254);
+ for(let x=0;x<20;x++){const c=o.cols[o.off-20+x]||0;for(let y=0;y<10;y++)if(c>>y&1)p[(y+5)*20+x]=o.color}return p}
 const FXT={};let PVF=null;                       // running previews: tiles by motif id, status page
-function fxTile(m){delete FXT[m.id];const c=$(`.mt[data-id="${m.id}"] canvas`),px=TH[m.id];if(!c||!px)return;drawPx(c,px);if(m.fx)FXT[m.id]=fxNew(px,m.fx,m.speed)}
+function fxTile(m){delete FXT[m.id];const c=$(`.mt[data-id="${m.id}"] canvas`),px=TH[m.id];if(!c||!px)return;drawPx(c,px);if(m.text){const t=TXC[m.id];if(t)FXT[m.id]=txRun(t.cols,t.color,m.speed)}else if(m.fx)FXT[m.id]=fxNew(px,m.fx,m.speed)}
 setInterval(()=>{if(document.hidden)return;const t=Date.now();
- if($('#s-motivy').classList.contains('on'))for(const id in FXT){const o=FXT[id];if(t-o.t<o.ms)continue;const c=$(`.mt[data-id="${id}"] canvas`);if(c){o.t=t;drawPx(c,fxStep(o))}}
+ if($('#s-motivy').classList.contains('on'))for(const id in FXT){const o=FXT[id];if(t-o.t<o.ms)continue;const c=$(`.mt[data-id="${id}"] canvas`);if(c){o.t=t;drawPx(c,o.cols?txStep(o):fxStep(o))}}
+ if(tx.run&&$('#s-motivy').classList.contains('on')&&t-tx.run.t>=tx.run.ms){tx.run.t=t;drawPx($('#txcv'),txStep(tx.run))}
  if(PVF&&t-PVF.t>=PVF.ms){PVF.t=t;preview(pxToHex(fxStep(PVF)))}},100);
-async function thumb(id){if(!TH[id]){const m=await api('/api/motif?id='+id);TH[id]=hexToPx(m.px)}return TH[id]}
+async function thumb(id){if(!TH[id]){const m=await api('/api/motif?id='+id);TH[id]=hexToPx(m.px);if(m.text!=null)TXC[id]={text:m.text,color:m.color,cols:txCols(m.cols)}}return TH[id]}
 function tile(m,user){const d=document.createElement('div');d.className='mt'+(MOT.chosen==m.id?' on':'');d.dataset.id=m.id;
  const nm=String(m.name).replace(/</g,'&lt;');
- d.innerHTML=`<canvas width="100" height="100"></canvas><label class="ms"><input type="checkbox"${m.on?' checked':''}> ${nm}</label><select data-a="fx" aria-label="${L('Pohyb','Movement')}">${fxOpt(FXN,m.fx)}</select><select data-a="sp" aria-label="${L('Rychlost','Speed')}"${m.fx?'':' hidden'}>${fxOpt(FXS,m.speed)}</select><div class="mb"><button data-a="show">${L('Zobrazit','Show')}</button><button data-a="edit">${user?L('Upravit','Edit'):L('Upravit kopii','Edit a copy')}</button>${user?`<button data-a="del">${L('Smazat','Delete')}</button>`:''}</div>`;
+ d.innerHTML=`<canvas width="100" height="100"></canvas><label class="ms"><input type="checkbox"${m.on?' checked':''}> ${nm}</label><select data-a="fx"${m.text?' hidden':''} aria-label="${L('Pohyb','Movement')}">${fxOpt(FXN,m.fx)}</select><select data-a="sp" aria-label="${L('Rychlost','Speed')}"${m.fx||m.text?'':' hidden'}>${fxOpt(FXS,m.speed)}</select><div class="mb"><button data-a="show">${L('Zobrazit','Show')}</button><button data-a="edit">${user?L('Upravit','Edit'):L('Upravit kopii','Edit a copy')}</button>${user?`<button data-a="del">${L('Smazat','Delete')}</button>`:''}</div>`;
  d.querySelector('.ms input').onchange=async e=>{const on=e.target.checked;try{const r=await motSel({id:m.id,on});m.on=on;motCyc(r.cycle)}catch(x){e.target.checked=!on;toast(L('Chyba: ','Error: ')+x.message)}};
  const fs=d.querySelector('[data-a=fx]'),ss=d.querySelector('[data-a=sp]');
  fs.onchange=ss.onchange=async()=>{const fx=+fs.value,speed=+ss.value;
   try{await api('/api/motif/fx',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:m.id,fx,speed})});m.fx=fx;m.speed=speed;fxTile(m)}
   catch(x){fs.value=m.fx;ss.value=m.speed;toast(L('Chyba: ','Error: ')+x.message)}
-  ss.hidden=!+fs.value};
+  ss.hidden=!m.text&&!+fs.value};
  d.querySelector('[data-a=show]').onclick=async()=>{await post('/api/motif/show',{id:m.id});motCyc(false);MOT.chosen=m.id;$$('.mt').forEach(t=>t.classList.toggle('on',t.dataset.id==m.id));status()};
- d.querySelector('[data-a=edit]').onclick=async()=>{const px=await thumb(m.id);ed.px=px.slice();ed.id=user?m.id:null;
+ d.querySelector('[data-a=edit]').onclick=async()=>{const px=await thumb(m.id);if(m.text){txEdit(m);return}ed.px=px.slice();ed.id=user?m.id:null;
   $('#ename').value=user?m.name:m.name+L(' (kopie)',' (copy)');edDraw();edInfo();$('#ecv').scrollIntoView({behavior:'smooth'})};
  if(user)d.querySelector('[data-a=del]').onclick=async()=>{if(!confirm(L('Smazat motiv ','Delete the motif ')+m.name+'?'))return;
-  await post('/api/motif/delete',{id:m.id});delete TH[m.id];delete FXT[m.id];if(ed.id==m.id){ed.id=null;edInfo()}motifsLoad()};
+  await post('/api/motif/delete',{id:m.id});delete TH[m.id];delete FXT[m.id];delete TXC[m.id];if(ed.id==m.id){ed.id=null;edInfo()}if(tx.id==m.id){tx.id=null;txInfo()}motifsLoad()};
  return d}
 // Selection for the playback; ticking a motif switches the playback on.
 const motSel=b=>api('/api/motif/select',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
@@ -444,8 +461,27 @@ async function motSelAll(all){try{const r=await motSel({all});MOT.builtin.concat
 async function motifsLoad(){try{MOT=await api('/api/motifs')}catch(e){return}
  const lib=$('#mlib'),us=$('#muser');lib.innerHTML='';us.innerHTML='';
  MOT.builtin.forEach(m=>lib.appendChild(tile(m,false)));MOT.user.forEach(m=>us.appendChild(tile(m,true)));
- motCyc(MOT.cycle);edInfo();$('#mcnt').textContent=`${MOT.user.length}/${MOT.userMax}`;$('#mnone').hidden=MOT.user.length>0;
+ motCyc(MOT.cycle);edInfo();txOpts();$('#mcnt').textContent=`${MOT.user.length}/${MOT.userMax}`;$('#mnone').hidden=MOT.user.length>0;
  for(const m of MOT.builtin.concat(MOT.user)){try{await thumb(m.id);fxTile(m)}catch(e){}}}
+// Running text card
+const tx={id:null,t:0,cols:[],run:null};
+function txOpts(){const c=$('#txc').value,s=$('#txs').value;$('#txc').innerHTML=COLS.map(([v,n])=>`<option value="${v}">${L(n,EN[n]||n)}</option>`).join('');
+ $('#txs').innerHTML=fxOpt(FXS,1);if(c)$('#txc').value=c;if(s)$('#txs').value=s;txInfo()}
+function txInfo(){const w=tx.cols.length,s=+$('#txs').value,sec=(w+20)/(s==2?2:1)*(s?.6:.8);
+ $('#txinfo').textContent=(tx.id!=null?L('Upravujete uložený text. ','Editing a saved text. '):'')+(w?L('Jeden průchod potrvá asi ','One pass takes about ')+Math.round(sec)+' s.':'')}
+function txPrev(){tx.run=tx.cols.length?txRun(tx.cols,+$('#txc').value,+$('#txs').value):null;if(!tx.run)drawPx($('#txcv'),new Array(400).fill(254));txInfo()}
+async function txLoad(){const text=$('#tx').value;try{const r=text.trim()?await api('/api/motif/strip',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})}):{cols:''};
+ if(text==$('#tx').value){tx.cols=txCols(r.cols);txPrev()}}catch(e){}}
+$('#tx').oninput=()=>{clearTimeout(tx.t);tx.t=setTimeout(txLoad,400)};
+$('#txc').onchange=$('#txs').onchange=txPrev;
+function txNew(){tx.id=null;$('#tx').value='';tx.cols=[];txPrev()}
+function txEdit(m){const t=TXC[m.id],c=$('#txc');tx.id=m.id;$('#tx').value=t.text;if(![...c.options].some(o=>o.value==t.color))c.add(new Option(L('vlastní','custom'),t.color));
+ c.value=t.color;$('#txs').value=m.speed;tx.cols=t.cols;txPrev();$('#txcard').scrollIntoView({behavior:'smooth'})}
+async function txSave(asNew){const text=$('#tx').value.trim();if(!text){toast(L('Napište text','Write a text'));$('#tx').focus();return}
+ const b={text,color:+$('#txc').value,speed:+$('#txs').value};if(!asNew&&tx.id!=null)b.id=tx.id;
+ try{const r=await api('/api/motif/text',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+  tx.id=r.id;delete TH[r.id];delete TXC[r.id];txInfo();toast(L('Uloženo','Saved'));motifsLoad()}
+ catch(e){toast(String(e.message).includes('full')?L('Paměť je plná, nejdřív nějaký motiv smažte','Memory full, delete a motif first'):L('Chyba: ','Error: ')+e.message)}}
 // Editor: 20x20 colour bytes (0..180 hue/2, 254 off, 255 white)
 const ed={px:new Array(400).fill(254),id:null,col:255,tool:'pen',down:false,t:0};
 function edDraw(){drawPx($('#ecv'),ed.px);const g=$('#ecv').getContext('2d'),d=20;g.strokeStyle='rgba(255,255,255,.06)';
@@ -480,6 +516,6 @@ async function edSave(asNew){const name=$('#ename').value.trim();if(!name){toast
  try{const r=await api('/api/motif/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
   ed.id=r.id;TH[r.id]=ed.px.slice();edInfo();toast(L('Uloženo','Saved'));motifsLoad()}
  catch(e){toast(String(e.message).includes('full')?L('Paměť je plná, nejdřív nějaký motiv smažte','Memory full, delete a motif first'):L('Chyba: ','Error: ')+e.message)}}
-edPal();edDraw();edInfo();
+edPal();edDraw();edInfo();txOpts();txPrev();
 tab(location.hash.slice(1)||'stav');load().then(()=>{if($('#s-motivy').classList.contains('on'))motifsLoad();status()});setInterval(status,2000);
 </script></body></html>)HTML";

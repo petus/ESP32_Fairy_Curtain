@@ -8,6 +8,7 @@
  *            upload): FX_LEFT … FX_BLINK
  *   drawn  – this module makes the next step of the animation and the ESP32
  *            sends the few points that changed: FX_TWINKLE … FX_BUILD
+ *            and the running text (FX_TEXT)
  *
  * Called from the Arduino loop task only.
  */
@@ -19,7 +20,8 @@
 // Stored in the settings and used by the web page – never renumber, only append
 enum : uint8_t {
   FX_NONE = 0, FX_LEFT, FX_RIGHT, FX_UP, FX_DOWN, FX_BLINK,
-  FX_TWINKLE, FX_SNOW, FX_BUILD, FX_COUNT
+  FX_TWINKLE, FX_SNOW, FX_BUILD, FX_COUNT,
+  FX_TEXT = 15               // text motif; never stored, a text has only a speed
 };
 
 namespace Effects {
@@ -32,13 +34,19 @@ namespace Effects {
   constexpr uint8_t speed(uint8_t b)  { return b >> 4; }
   constexpr bool    valid(uint8_t b)  { return kind(b) < FX_COUNT && speed(b) < SPEEDS; }
   constexpr bool    native(uint8_t b) { return kind(b) >= FX_LEFT && kind(b) <= FX_BLINK; }
-  constexpr bool    drawn(uint8_t b)  { return kind(b) >= FX_TWINKLE && kind(b) < FX_COUNT; }
+  constexpr bool    drawn(uint8_t b)  { return (kind(b) >= FX_TWINKLE && kind(b) < FX_COUNT) || kind(b) == FX_TEXT; }
 
   /// Shortest pause between two steps of a drawn effect.
   uint32_t stepMs(uint8_t b);
 
   /// New picture for a drawn effect.
   void start(const Frame& base, uint8_t b, uint32_t seed);
+
+  /// Running text of one colour, moved by colsPerStep points in every step.
+  void startText(const char* utf8, uint8_t color, uint8_t colsPerStep);
+
+  /// The text has just left the curtain (until the next step or start).
+  bool textDone();
 
   /// Next picture of the animation.
   void step(Frame& out);

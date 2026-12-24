@@ -552,8 +552,9 @@ bool upload(const Frame& view, const Play& play, const Settings::Values& cfg, bo
     if (want[i] != s_onCurtain[i])  changed++;
   }
   // Changes only: when the curtain's picture is known and it is not more work
+  // A step of an effect never clears – the curtain would flash
   const bool delta = cfg.fairySpeed == FAIRY_SPEED_DELTA && s_onCurtainOk && !full &&
-                     (changed + per - 1) / per <= (lit + per - 1) / per;
+                     (quiet || (changed + per - 1) / per <= (lit + per - 1) / per);
   const char* kind = !fast ? "full" : delta ? "changes" : "lit";
 
   const uint32_t t0 = millis();

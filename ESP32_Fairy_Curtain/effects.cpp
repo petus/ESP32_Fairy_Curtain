@@ -4,6 +4,7 @@
  *          so it fits into one packet for the curtain.
  */
 #include "effects.h"
+#include "text_strip.h"
 
 namespace {
 
@@ -20,6 +21,14 @@ uint16_t s_n    = 0;                              // step number
 uint16_t s_lit  = 0;                              // lit points of the motif
 int8_t   s_first = 0, s_last = 0;                 // rows with something in them
 Flake    s_flake[FLAKES];
+
+// Running text
+uint16_t s_cols[TextStrip::COLS_MAX];
+uint16_t s_textW    = 0;
+uint16_t s_textOff  = 0;                          // points already moved in
+uint8_t  s_textInc  = 1;
+uint8_t  s_textColor = PX_WHITE;
+bool     s_textDone = false;
 
 uint32_t rnd(uint32_t n) {                        // xorshift, 0..n-1
   s_rnd ^= s_rnd << 13; s_rnd ^= s_rnd >> 17; s_rnd ^= s_rnd << 5;
@@ -63,11 +72,26 @@ void build(Frame& f) {
     for (int x = 0; x < CURTAIN_W; x++) f.set(x, y, PX_OFF);
 }
 
+// Comes in from the right, the last step of a pass is an empty picture
+void runningText(Frame& f) {
+  if (s_textDone) { s_textOff = 0; s_textDone = false; }
+  s_textOff += s_textInc;
+  f.clear();
+  for (int x = 0; x < CURTAIN_W; x++) {
+    const int c = s_textOff - CURTAIN_W + x;
+    if (c < 0 || c >= s_textW) continue;
+    for (int y = 0; y < TextStrip::ROWS; y++)
+      if (s_cols[c] >> y & 1) f.set(x, (CURTAIN_H - TextStrip::ROWS) / 2 + y, s_textColor);
+  }
+  s_textDone = s_textOff >= s_textW + CURTAIN_W;
+}
+
 }  // namespace
 
 namespace Effects {
 
 uint32_t stepMs(uint8_t b) {
+  if (kind(b) == FX_TEXT) return speed(b) ? TEXT_STEP_MS : TEXT_STEP_SLOW_MS;
   static const uint16_t MS[SPEEDS] = { FX_STEP_SLOW_MS, FX_STEP_NORMAL_MS, FX_STEP_FAST_MS };
   return MS[speed(b) < SPEEDS ? speed(b) : 1];
 }
@@ -91,11 +115,23 @@ void start(const Frame& base, uint8_t b, uint32_t seed) {
   for (Flake& k : s_flake) { k.x = rnd(CURTAIN_W); k.y = rnd(CURTAIN_H); }
 }
 
+void startText(const char* utf8, uint8_t color, uint8_t colsPerStep) {
+  s_fx        = FX_TEXT;
+  s_textW     = TextStrip::build(utf8, s_cols);
+  s_textOff   = 0;
+  s_textInc   = colsPerStep;
+  s_textColor = color;
+  s_textDone  = false;
+}
+
+bool textDone() { return s_fx == FX_TEXT && s_textDone; }
+
 void step(Frame& out) {
   switch (s_fx) {
     case FX_TWINKLE: twinkle(out); break;
     case FX_SNOW:    snow(out);    break;
     case FX_BUILD:   build(out);   break;
+    case FX_TEXT:    runningText(out); break;
     default:         out = s_base; break;
   }
   s_n++;

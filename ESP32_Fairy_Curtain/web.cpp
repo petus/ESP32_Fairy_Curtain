@@ -18,6 +18,7 @@
 #include "frame.h"
 #include "motifs.h"
 #include "effects.h"
+#include "text_strip.h"
 
 #include <Arduino.h>
 #include <WebServer.h>
@@ -278,6 +279,16 @@ void handleMotifs() {
   sendJson(doc);
 }
 
+// Columns of a running text for the preview: three hex digits each, bit 0 = top
+void addStrip(JsonDocument& doc, const char* text) {
+  static uint16_t cols[TextStrip::COLS_MAX];
+  static char hex[TextStrip::COLS_MAX * 3 + 1];
+  const uint16_t w = TextStrip::build(text, cols);
+  hex[0] = '\0';
+  for (uint16_t i = 0; i < w; i++) snprintf(hex + i * 3, 4, "%03x", cols[i]);
+  doc["cols"] = (const char*)hex;
+}
+
 void handleMotifGet() {
   const int id = s_srv.hasArg("id") ? s_srv.arg("id").toInt() : -1;
   if (id < 0 || !Motifs::exists(id)) { sendError("unknown motif", 404); return; }
@@ -294,7 +305,41 @@ void handleMotifGet() {
   doc["name"] = (const char*)nm;
   doc["user"] = Motifs::isUser(id);
   doc["px"]   = (const char*)hex;
+  char    text[Motifs::TEXT_BYTES];
+  uint8_t color;
+  if (Motifs::text(id, text, sizeof(text), &color)) {
+    doc["text"]  = (const char*)text;
+    doc["color"] = color;
+    addStrip(doc, text);
+  }
   sendJson(doc);
+}
+
+// Answer to a save. A new motif takes part in the playback; textSpeed >= 0
+// for a running text (it has no other movement).
+void motifSaved(int id, int res, int textSpeed) {
+  if (res == -1) { sendError("full"); return; }
+  if (res < 0)   { sendError("flash"); return; }
+  Settings::Values v = Settings::get();
+  bool changed = false;
+  if (id < 0) {
+    Motifs::Selection sel = { v.motifSelBuiltin, v.motifSelUser };
+    if (!Motifs::selected(res, sel)) {
+      Motifs::select(res, true, sel);
+      v.motifSelUser = sel.user;
+      changed = true;
+    }
+  }
+  if (textSpeed >= 0) {
+    const uint8_t fx = Effects::pack(FX_NONE, textSpeed);
+    uint8_t& now = v.motifFx[Motifs::fxIndex(res)];
+    if (now != fx) { now = fx; changed = true; }
+  }
+  if (changed) Settings::set(v);
+  JsonDocument out;
+  out["ok"] = true;
+  out["id"] = res;
+  sendJson(out);
 }
 
 void handleMotifSave() {
@@ -304,20 +349,30 @@ void handleMotifSave() {
   if (!hexToFrame(doc["px"] | "", f)) { sendError("px must be 800 hex characters"); return; }
   const int id = doc["id"].is<int>() ? doc["id"].as<int>() : -1;
   const int res = Motifs::save(id, doc["name"] | "", f);
-  if (res == -1) { sendError("full"); return; }
-  if (res < 0)   { sendError("flash"); return; }
-  if (id < 0) {                           // a new motif takes part in the playback
-    Settings::Values v = Settings::get();
-    Motifs::Selection sel = { v.motifSelBuiltin, v.motifSelUser };
-    if (!Motifs::selected(res, sel)) {
-      Motifs::select(res, true, sel);
-      v.motifSelUser = sel.user;
-      Settings::set(v);
-    }
+  motifSaved(id, res, -1);
+}
+
+// {id?, text, color, speed}: running text
+void handleMotifText() {
+  JsonDocument doc;
+  if (!readBody(doc)) return;
+  const char* text  = doc["text"] | "";
+  const int   color = doc["color"] | PX_WHITE, speed = doc["speed"] | 1;
+  if (!text[strspn(text, " ")] || strlen(text) >= Motifs::TEXT_BYTES) { sendError("text missing or too long"); return; }
+  if (color < 0 || color > 255 || !Draw::validColor(color) || speed < 0 || speed >= Effects::SPEEDS) {
+    sendError("unknown colour or speed");
+    return;
   }
+  const int id = doc["id"].is<int>() ? doc["id"].as<int>() : -1;
+  motifSaved(id, Motifs::saveText(id, text, color), speed);
+}
+
+// {text}: columns of a text that is just being written
+void handleMotifStrip() {
+  JsonDocument doc;
+  if (!readBody(doc)) return;
   JsonDocument out;
-  out["ok"] = true;
-  out["id"] = res;
+  addStrip(out, doc["text"] | "");
   sendJson(out);
 }
 
@@ -507,6 +562,8 @@ void begin() {
   s_srv.on("/api/motifs",            HTTP_GET,  handleMotifs);
   s_srv.on("/api/motif",             HTTP_GET,  handleMotifGet);
   s_srv.on("/api/motif/save",        HTTP_POST, handleMotifSave);
+  s_srv.on("/api/motif/text",        HTTP_POST, handleMotifText);
+  s_srv.on("/api/motif/strip",       HTTP_POST, handleMotifStrip);
   s_srv.on("/api/motif/delete",      HTTP_POST, handleMotifDelete);
   s_srv.on("/api/motif/show",        HTTP_POST, handleMotifShow);
   s_srv.on("/api/motif/select",      HTTP_POST, handleMotifSelect);

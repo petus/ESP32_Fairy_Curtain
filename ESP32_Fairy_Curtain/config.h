@@ -23,7 +23,7 @@
 //  Firmware identification
 // =============================================================================
 #define FW_NAME     "ESP32 Fairy Curtain"
-#define FW_VERSION  "0.1.4"
+#define FW_VERSION  "0.1.5"
 
 // =============================================================================
 //  Debug output (Serial Monitor)
@@ -219,6 +219,12 @@
 #define FX_STEP_SLOW_MS         1500
 #define FX_STEP_NORMAL_MS       800
 #define FX_STEP_FAST_MS         300
+// Running text: pause between two steps and columns per step
+#define TEXT_MAX_CHARS          60
+#define TEXT_STEP_SLOW_MS       800
+#define TEXT_STEP_MS            250
+#define TEXT_COLS_FAST          2                // "fast": two columns at once
+#define TEXT_COLS_SAFE          4                // slow uploads take 3 s per step
 #define FX_STEP_OFFLINE_MS      3000             // no curtain connected: web preview only
 
 // Curtain

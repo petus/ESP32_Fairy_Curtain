@@ -1,7 +1,7 @@
 /**
  * @file    motifs.h
  * @brief   Christmas motif library (built in) and the user's own motifs
- *          (drawn in the web editor, stored in flash).
+ *          (drawn in the web editor or a running text, stored in flash).
  *
  * Every motif has a number (id):
  *   0 .. builtinCount()-1          built-in motifs (pixel art in motifs.cpp,
@@ -44,6 +44,14 @@ namespace Motifs {
   /// error.
   int save(int id, const char* name, const Frame& f);
 
+  /// The same for a running text (colour as in frame.h).
+  int saveText(int id, const char* text, uint8_t color);
+
+  /// Is the motif a running text? render() draws only its beginning.
+  bool isText(uint16_t id);
+  constexpr size_t TEXT_BYTES = TEXT_MAX_CHARS * 2 + 8;     // UTF-8 incl. '\0'
+  bool text(uint16_t id, char* out, size_t cap, uint8_t* color);
+
   /// Delete a user motif (built-in ones cannot be deleted).
   bool remove(uint16_t id);
 
@@ -64,7 +72,7 @@ namespace Motifs {
   uint8_t fxIndex(uint16_t id);
 
   /// {builtin:[{id,name,on,fx,speed}], user:[…], userMax}; on = selected,
-  /// fx = effect number (effects.h), speed 0..2
+  /// fx = effect number (effects.h), speed 0..2, text:true = running text
   void listJson(JsonObject out, uint8_t lang, const Selection& sel, const uint8_t* fx);
 
 }  // namespace Motifs
